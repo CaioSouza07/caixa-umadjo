@@ -11,20 +11,20 @@
 	<groupId>com.umadjo</groupId>
 	<artifactId>api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
+	<name>caixa-umadjo-api</name>
+	<description>Projeto de caixa do departamento de jovens</description>
+	<url>https://github.com/CaioSouza07/caixa-umadjo</url>
 	<licenses>
-		<license/>
+		<license>
+			<name>MIT</name>
+			<url>https://opensource.org/licenses/MIT</url>
+		</license>
 	</licenses>
-	<developers>
-		<developer/>
-	</developers>
 	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
+		<connection>scm:git:https://github.com/CaioSouza07/caixa-umadjo.git</connection>
+		<developerConnection>scm:git:git@github.com:CaioSouza07/caixa-umadjo.git</developerConnection>
+		<tag>HEAD</tag>
+		<url>https://github.com/CaioSouza07/caixa-umadjo</url>
 	</scm>
 	<properties>
 		<java.version>21</java.version>

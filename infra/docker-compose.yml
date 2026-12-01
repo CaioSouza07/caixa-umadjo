@@ -1,4 +1,6 @@
-# Dependências de desenvolvimento (banco). A API e o front rodam fora do Docker.
+# Banco de desenvolvimento (Postgres). Usado sozinho, sobe só o banco: a API e o front rodam fora do Docker.
+# Os scripts de scripts/ sempre o combinam com o docker-compose.app.yml, que adiciona a API e o front em
+# containers (o db-up.sh sobe só o serviço postgres; o up.sh sobe os três).
 
 name: caixa-umadjo
 

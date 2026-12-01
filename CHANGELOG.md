@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Maven wrapper versionado em `apps/api` (`mvnw` e `mvnw.cmd`, Maven 3.10.0), para compilar e testar a API sem Maven instalado. (#9)
+- Licença MIT (`LICENSE` na raiz) e metadados do `pom.xml` da API preenchidos (nome, descrição, URL, licença e SCM). (#9)
 - Tela de login do front (`apps/web`) integrada com `POST /auth/login`: validação com React Hook Form + Zod (mesmas mensagens da API), erros `400` no campo correspondente e `401`/falha de rede num alerta, botão para mostrar e ocultar a senha. (#5)
 - Sessão do front (token + usuário) no `localStorage`: token expirado é descartado ao abrir o app e um `401` em chamada autenticada desloga o usuário. (#5)
 - Rotas do front com React Router: `/login` só para deslogado e `/` protegida, com volta à rota original depois do login. Tela `Home` provisória. (#5)
@@ -32,11 +34,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- Em caso de falha, o `scripts/up.sh` sugere `./scripts/logs.sh api` em vez de `docker logs caixa-umadjo-api`; comentário do `infra/docker-compose.yml` explica o uso sozinho e combinado com o `docker-compose.app.yml`. (#9)
 - Front reorganizado por responsabilidade em `app/`, `features/`, `components/`, `layouts/`, `lib/`, `config/`, `pages/` e `styles/`. (#5)
 - `README.md` reduzido a resumo e quickstart, com o detalhe movido para `docs/`. `apps/web/README.md` passa a apontar para `docs/`.
 
 ### Fixed
 
+- Mensagem de senha longa no cadastro falava em 72 caracteres, mas o limite é em bytes; agora diz "máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)". (#9)
 - Cadastros simultâneos com o mesmo e-mail retornam `409` em vez de `500`. (#1)
 
 ### Removed

@@ -20,7 +20,7 @@ public record CreateUserRequest(
 
     @NotBlank(message = "Senha é obrigatória")
     @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
-    @MaxBytes(value = 72, message = "Senha muito longa: máximo de 72 caracteres (acentos e emojis contam como 2 a 4)")
+    @MaxBytes(value = 72, message = "Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)")
     String password,
 
     // Opcional: quando não informado, o usuário é criado como COMMON
