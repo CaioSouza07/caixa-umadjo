@@ -2,12 +2,12 @@
 
 Projeto de caixa do departamento de jovens. Monorepo com a API (Spring Boot) e o front web (React).
 
-Hoje a API tem cadastro de usuários, login com JWT e controle de acesso por role (`ADMIN` / `COMMON`).
+Hoje a API tem cadastro de usuários, login com JWT e controle de acesso por role (`ADMIN` / `COMMON`). O front tem a tela de login, com rotas protegidas, e uma tela inicial provisória.
 
 ## Stack
 
 - **API** (`apps/api`): Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL, Maven
-- **Web** (`apps/web`): React 19, Vite, JavaScript (JSX), ESLint
+- **Web** (`apps/web`): React 19, Vite, JavaScript (JSX), Tailwind CSS 4, React Router, React Hook Form + Zod, ESLint
 - **Infra**: Docker Compose (PostgreSQL 17, e opcionalmente API e web em containers)
 
 ## Quickstart
@@ -18,7 +18,7 @@ Pré-requisitos: Java 21, Maven 3.9+, Node.js 20.19+, 22.13+ ou 24+, e Docker co
 2. Suba o banco: `./scripts/db-up.sh`.
 3. Num terminal, a API: `cd apps/api && mvn spring-boot:run` (http://localhost:8080).
 4. Em outro, o front: `cd apps/web && npm install && npm run dev` (http://localhost:5173).
-5. No primeiro acesso, crie o admin: `./scripts/db-create-admin.sh <senha>` (login `admin@email.com`).
+5. No primeiro acesso, crie o admin: `./scripts/db-create-admin.sh <senha>` e entre no front com `admin@email.com`.
 
 Para subir tudo no Docker: `./scripts/up.sh` (front em http://localhost:3000).
 
@@ -27,7 +27,7 @@ Para subir tudo no Docker: `./scripts/up.sh` (front em http://localhost:3000).
 Comece pelo [índice da documentação](docs/README.md):
 
 - [Primeiros passos](docs/getting-started.md) e [Configuração](docs/configuration.md)
-- [Arquitetura](docs/architecture.md) e [Decisões de arquitetura](docs/adr/README.md)
+- [Arquitetura](docs/architecture.md), [Front](docs/frontend.md) e [Decisões de arquitetura](docs/adr/README.md)
 - [API: autenticação](docs/api/auth.md) e [API: erros](docs/api/errors.md)
 - [Banco de dados](docs/database.md) e [Scripts](scripts/README.md)
 - [Testes e CI](docs/testing-and-ci.md) e [Contribuindo](docs/contributing.md)

@@ -39,9 +39,24 @@ O `infra/docker-compose.app.yml` lê o mesmo `.env`, mas ajusta alguns valores p
 | `SECURITY_CORS_ORIGINS` | o valor do `.env` + `,http://localhost:3000` | Libera o front servido pelo nginx na porta 3000 |
 | `VITE_API_URL` (build do front) | `http://localhost:8080` | Endereço da API embutido no build do front |
 
-`VITE_API_URL` só existe como argumento de build da imagem do front; ainda não está no `.env.example` e o código do front em `main` ainda não o lê.
+`VITE_API_URL` é lido pelo front, mas não fica no `.env` da raiz: no Docker ele só existe como argumento de build da imagem do front (ver [VITE_API_URL](#vite_api_url)).
 
 O container do Postgres roda com `TZ` e `PGTZ` em `America/Sao_Paulo`.
+
+## VITE_API_URL
+
+Endereço da API usado pelo front, lido em `apps/web/src/config/env.js`. Sem valor, o front usa `http://localhost:8080`, sem aviso.
+
+| Onde | Como definir |
+|---|---|
+| Desenvolvimento local | Não precisa: o padrão já aponta para a API local. Para outra API, crie `apps/web/.env.local` (ignorado pelo Git) com `VITE_API_URL=<url>` ou defina a variável no terminal antes do `npm run dev` |
+| Docker | Argumento de build no `infra/docker-compose.app.yml`, com `http://localhost:8080` |
+
+- O Vite lê os arquivos `.env` de `apps/web`. O `.env` da raiz não afeta o front.
+- O valor é embutido no JavaScript gerado: trocar a URL exige um build novo (no Docker, `./scripts/up.sh` já reconstrói a imagem).
+- Por isso a variável não entra no `.env.example` nem no step "Criar .env de CI".
+
+Mais sobre o uso no front em [Front](frontend.md#configuração).
 
 ## Portas
 
@@ -67,5 +82,6 @@ O smoke test da CI cria o `.env` a partir do `.env.example` e falha se sobrar va
 
 - [Primeiros passos](getting-started.md)
 - [Arquitetura](architecture.md)
+- [Front](frontend.md)
 - [API: autenticação](api/auth.md)
 - [Índice da documentação](README.md)

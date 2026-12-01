@@ -47,6 +47,7 @@ A documentação muda no mesmo PR que o código: README, `docs/`, `CLAUDE.md` e,
 ## Convenções do código
 
 - **API**: uma pasta por entidade em `domain/<entidade>/` (`dto`, `entity`, `mapper`, `repository`, `service`); autenticação, erros e validações em `infra/` ([Arquitetura](architecture.md#api)).
+- **Web**: uma pasta por funcionalidade em `src/features/<feature>/`; componentes genéricos em `src/components/ui`; acesso à API e ao `localStorage` só por `src/lib/` ([Front](frontend.md#estrutura)).
 - **Migrations**: `V<n>__descricao.sql`; nunca editar uma já aplicada ([Banco de dados](database.md#migrations)).
 - **Variáveis de ambiente**: toda variável nova entra no `.env.example`, em [Configuração](configuration.md) e, se não tiver valor padrão, no step "Criar .env de CI" da CI.
 - **Erros**: exceção nova em `infra/exception/exceptions`, tratada no `GlobalExceptionHandler` ([API: erros](api/errors.md#adicionando-um-erro-novo)).

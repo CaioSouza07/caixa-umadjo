@@ -8,6 +8,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Tela de login do front (`apps/web`) integrada com `POST /auth/login`: validação com React Hook Form + Zod (mesmas mensagens da API), erros `400` no campo correspondente e `401`/falha de rede num alerta, botão para mostrar e ocultar a senha. (#5)
+- Sessão do front (token + usuário) no `localStorage`: token expirado é descartado ao abrir o app e um `401` em chamada autenticada desloga o usuário. (#5)
+- Rotas do front com React Router: `/login` só para deslogado e `/` protegida, com volta à rota original depois do login. Tela `Home` provisória. (#5)
+- Base do front: Tailwind CSS 4 com os tokens visuais em `src/styles/index.css`, `lucide-react`, componentes reutilizáveis em `components/ui`, cliente HTTP em `lib/http.js` e endereço da API em `VITE_API_URL` (padrão `http://localhost:8080`). (#5)
+- Documentação do front em `docs/frontend.md`. (#8)
 - Documentação em `docs/`: primeiros passos, configuração, arquitetura, referência da API, banco de dados, testes e CI, guia de contribuição e ADRs. Este CHANGELOG.
 - CI no GitHub Actions (`.github/workflows/ci.yml`), rodando em todo PR, em push na `main` e manualmente, com 4 jobs em paralelo: API (`mvn verify`), Web (lint + build), Scripts (`shellcheck`) e Smoke test em Docker. (#4)
 - Smoke test que sobe banco, API e front com `./scripts/up.sh` e confere o health da API e a resposta do front. Ele falha se o `.env.example` tiver variável sem valor que não foi preenchida na CI. (#4)
@@ -27,6 +32,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- Front reorganizado por responsabilidade em `app/`, `features/`, `components/`, `layouts/`, `lib/`, `config/`, `pages/` e `styles/`. (#5)
 - `README.md` reduzido a resumo e quickstart, com o detalhe movido para `docs/`. `apps/web/README.md` passa a apontar para `docs/`.
 
 ### Fixed
@@ -35,4 +41,5 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Removed
 
+- Template inicial do Vite no front (`App.jsx`, `App.css`, `index.css`, `assets/`, `public/icons.svg`); o favicon passa a ser o símbolo da UMADJO. (#5)
 - Review automático do Claude em todo PR; o Claude só roda quando é mencionado. (#2)
