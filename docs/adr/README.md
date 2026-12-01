@@ -1,0 +1,42 @@
+# Decisões de arquitetura (ADRs)
+
+Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidido e as consequências. Um ADR aceito não é reescrito. Se a decisão mudar, crie um ADR novo que o substitua e marque o antigo como `Substituído por ADR NNNN`.
+
+## Índice
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0001](0001-monorepo-api-web.md) | Monorepo com API e front | Aceito |
+| [0002](0002-jwt-stateless-hs256.md) | Autenticação stateless com JWT HS256 | Aceito |
+| [0003](0003-senha-limitada-a-72-bytes.md) | Senha limitada a 72 bytes, não a 72 caracteres | Aceito |
+| [0004](0004-compose-separado-banco-e-app.md) | Compose separado para banco e para as aplicações | Aceito |
+| [0005](0005-smoke-so-sobe-e-responde.md) | Smoke test da CI só verifica se sobe e responde | Aceito |
+
+## Criando um ADR
+
+1. Copie o modelo abaixo para `docs/adr/NNNN-titulo-curto.md`, com o próximo número livre.
+2. Preencha e inclua a linha no índice acima.
+3. Abra no mesmo PR da mudança que ele descreve.
+
+```markdown
+# NNNN. Título da decisão
+
+- Status: Aceito
+- Data: AAAA-MM-DD
+- PR: #N
+
+## Contexto
+O problema e as restrições que levaram à decisão.
+
+## Decisão
+O que foi decidido, em poucas frases.
+
+## Consequências
+O que fica mais fácil, o que fica mais difícil e o que precisa ser cuidado daqui para frente.
+```
+
+## Veja também
+
+- [Arquitetura](../architecture.md)
+- [Contribuindo](../contributing.md)
+- [Índice da documentação](../README.md)
