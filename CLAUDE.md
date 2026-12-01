@@ -2,9 +2,13 @@
 
 Monorepo com API (Spring Boot) e front web (React).
 
+Documentação completa em `docs/` (índice: `docs/README.md`). Mudou comportamento, configuração ou
+convenção? Atualizar o doc correspondente, o `CHANGELOG.md` e, se for decisão de arquitetura, criar um ADR
+em `docs/adr/`, tudo no mesmo PR.
+
 ## Estrutura
 - `apps/api` — Spring Boot 4, Java 21, Maven, PostgreSQL, Flyway, Spring Security, Lombok
-- `apps/web` — React 19 + Vite, JavaScript (JSX), ESLint
+- `apps/web` — React 19 + Vite, JavaScript (JSX), ESLint (Node 20.19+, 22.13+ ou 24+; CI e Docker usam 24)
 
 ## Comandos
 ### API (em `apps/api`)
@@ -37,21 +41,30 @@ Monorepo com API (Spring Boot) e front web (React).
 - O smoke cria o `.env` a partir do `.env.example` e falha se sobrar variável vazia:
   variável nova no `.env.example` sem valor padrão precisa ser preenchida no step "Criar .env de CI".
 - Smoke é só "sobe e responde": não adicionar testes de funcionalidade nele.
+- `.github/workflows/claude.yml` roda o Claude Code quando alguém menciona `@claude` em issue/PR.
 
 ## Ambiente
 - A API lê o `.env` da raiz do repo (`../../.env`). Variáveis obrigatórias:
   `DATASOURCE_URL`, `DATASOURCE_USERNAME`, `DATASOURCE_PASSWORD`,
   `SECURITY_TOKEN_JWT_API`, `SECURITY_CORS_ORIGINS`
   (+ `POSTGRES_DB`, `POSTGRES_PORT`, usadas pelos compose de `infra/`)
+- A API não lê `POSTGRES_PORT`: trocar a porta exige ajustar também a porta no `DATASOURCE_URL`.
+- No Docker, o compose sobrescreve `DATASOURCE_URL` (host `postgres`), soma `http://localhost:3000` ao CORS
+  e passa o build-arg `VITE_API_URL` ao front. Detalhes em `docs/configuration.md`.
 - Precisa de um PostgreSQL rodando: usar o compose de `infra/` (ver Docker acima).
 
 ## Arquitetura da API
 - `domain/<entidade>/` → `dto`, `entity`, `mapper`, `repository`, `service`
-- `infra/` → preocupações transversais (`authentication`, `exception`)
-- Exceções customizadas ficam em `infra/exception/exceptions`
+- `infra/` → preocupações transversais (`authentication`, `exception`, `validation`)
+- Controllers: o de autenticação (`AuthController`) fica em `infra/authentication/controller`
+- Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
+  (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
+- Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
 
 ## Convenções
 - Migrations Flyway em `src/main/resources/db/migration`, formato `V<n>__descricao.sql`.
   Nunca editar uma migration já aplicada: criar uma nova.
 - Commits no estilo Conventional Commits (`feat:`, `fix:`...), de preferência em inglês
 - Branches: `feature/<descricao>`
+- Título de PR: `AREA - tipo(escopo): descrição` (ex.: `BACKEND - feat(auth): ...`); corpo com
+  Escopo / Alterações / Como testar (ver `docs/contributing.md`)

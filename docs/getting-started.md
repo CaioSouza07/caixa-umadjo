@@ -1,0 +1,85 @@
+# Primeiros passos
+
+Como preparar a máquina e subir o projeto pela primeira vez.
+
+## Pré-requisitos
+
+- Java 21 e Maven 3.9+
+- Node.js 20.19+, 22.13+ ou 24+ (a CI e a imagem Docker do front usam o 24)
+- Docker com Compose (no Windows, pelo WSL)
+
+## Configuração
+
+Crie o `.env` na raiz a partir do modelo e preencha os valores em branco:
+
+```bash
+cp .env.example .env
+```
+
+O que cada variável faz está em [Configuração](configuration.md). O mínimo para começar:
+
+- `DATASOURCE_USERNAME` e `DATASOURCE_PASSWORD`: usuário e senha do banco. O container do Postgres é criado com eles.
+- `SECURITY_TOKEN_JWT_API`: segredo para assinar os tokens. Gere um com `openssl rand -base64 48`.
+
+O `.env` não vai para o Git.
+
+## Rodando em desenvolvimento
+
+Banco no Docker, API e front rodando na máquina (o uso mais comum):
+
+```bash
+./scripts/db-up.sh
+
+cd apps/api && mvn spring-boot:run
+
+cd apps/web && npm install && npm run dev
+```
+
+Ao subir, a API aplica as migrations do Flyway e cria as tabelas.
+
+| Serviço | Endereço |
+|---|---|
+| Front | http://localhost:5173 |
+| API | http://localhost:8080 |
+| Health da API | http://localhost:8080/actuator/health |
+| Banco | `localhost:5432` (ou a porta de `POSTGRES_PORT`) |
+
+## Rodando tudo no Docker
+
+```bash
+./scripts/up.sh     # banco, API e front
+./scripts/down.sh   # para API e front; o banco continua
+```
+
+Nesse modo o front fica em http://localhost:3000. O `up.sh` só termina quando os containers estão saudáveis. O que o compose ajusta nesse modo (URL do banco, CORS) está em [Configuração](configuration.md#modo-docker).
+
+## Criando o usuário admin
+
+Não existe endpoint público de cadastro: o primeiro usuário é criado direto no banco. Com a API já tendo subido ao menos uma vez (para as tabelas existirem):
+
+```bash
+./scripts/db-create-admin.sh <senha>
+```
+
+Login: `admin@email.com` com a senha escolhida. O mesmo comando troca a senha se o admin já existir. Detalhes em [scripts/README.md](../scripts/README.md#db-create-adminsh).
+
+Para conferir, faça login pela API:
+
+```bash
+curl -i -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@email.com","password":"<senha>"}'
+```
+
+A resposta `200` traz o token. Os demais usuários são cadastrados pelo admin em `POST /auth/register` (ver [API: autenticação](api/auth.md)).
+
+## Problemas comuns
+
+Os erros mais frequentes (porta ocupada, `Permission denied`, `$'\r': command not found`, API `unhealthy`) estão em [scripts/README.md](../scripts/README.md#problemas-comuns).
+
+## Veja também
+
+- [Configuração](configuration.md)
+- [Banco de dados](database.md)
+- [Testes e CI](testing-and-ci.md)
+- [Índice da documentação](README.md)
