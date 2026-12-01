@@ -7,6 +7,8 @@
 3. Abra um PR para a `main`. A CI roda sozinha ([Testes e CI](testing-and-ci.md)).
 4. Com os jobs verdes, faça o merge (merge commit).
 
+A `main` é protegida: o merge só é liberado com os 4 jobs da CI aprovados (API, Web, Scripts e Smoke test). Não há review obrigatório, e a regra não se aplica a administradores do repositório.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/), de preferência em inglês:

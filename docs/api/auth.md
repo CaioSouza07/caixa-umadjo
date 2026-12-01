@@ -68,6 +68,8 @@ Corpo:
 | `password` | Obrigatório, no mínimo 6 caracteres e no máximo 72 bytes em UTF-8 ([ADR 0003](../adr/0003-senha-limitada-a-72-bytes.md)) |
 | `role` | Opcional: `ADMIN` ou `COMMON`. Sem ele, o usuário é criado como `COMMON` |
 
+O limite da senha é em bytes, não em caracteres: letras sem acento ocupam 1 byte, letras acentuadas e emojis de 2 a 4. Acima dele, o `400` traz em `details` o campo `password` com a mensagem `Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)`.
+
 O e-mail é salvo normalizado e a senha é salva com hash BCrypt. A resposta `201` traz o usuário criado, no mesmo formato do campo `user` do login.
 
 | Situação | Status |

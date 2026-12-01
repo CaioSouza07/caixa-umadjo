@@ -15,7 +15,8 @@ em `docs/adr/`, tudo no mesmo PR.
 ### API (em `apps/api`)
 - Rodar: `mvn spring-boot:run`
 - Testes: `mvn test` (unitários + `@WebMvcTest`; não precisam de banco nem de `.env`)
-- Sem Maven instalado: `./mvnw` (wrapper versionado, Maven 3.10.0) no lugar de `mvn`
+- Sem Maven instalado: `./mvnw` (ou `mvnw.cmd` no Windows) no lugar de `mvn`. Wrapper versionado: baixa o
+  Maven 3.10.0 na primeira execução (precisa de internet). A CI usa o `mvn` do runner e o `apps/api/Dockerfile`, `maven:3.9`
 ### Web (em `apps/web`)
 - Dev: `npm run dev`
 - Build: `npm run build`
