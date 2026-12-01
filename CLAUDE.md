@@ -15,6 +15,7 @@ em `docs/adr/`, tudo no mesmo PR.
 ### API (em `apps/api`)
 - Rodar: `mvn spring-boot:run`
 - Testes: `mvn test` (unitários + `@WebMvcTest`; não precisam de banco nem de `.env`)
+- Sem Maven instalado: `./mvnw` (wrapper versionado, Maven 3.10.0) no lugar de `mvn`
 ### Web (em `apps/web`)
 - Dev: `npm run dev`
 - Build: `npm run build`

@@ -12,7 +12,7 @@ Hoje a API tem cadastro de usuários, login com JWT e controle de acesso por rol
 
 ## Quickstart
 
-Pré-requisitos: Java 21, Maven 3.9+, Node.js 20.19+, 22.13+ ou 24+, e Docker com Compose (no Windows, pelo WSL).
+Pré-requisitos: Java 21, Maven 3.9+ (ou o wrapper `./mvnw` de `apps/api`, que baixa o Maven 3.10.0), Node.js 20.19+, 22.13+ ou 24+, e Docker com Compose (no Windows, pelo WSL).
 
 1. `cp .env.example .env` e preencha usuário e senha do banco e o `SECURITY_TOKEN_JWT_API`.
 2. Suba o banco: `./scripts/db-up.sh`.
@@ -32,3 +32,7 @@ Comece pelo [índice da documentação](docs/README.md):
 - [Banco de dados](docs/database.md) e [Scripts](scripts/README.md)
 - [Testes e CI](docs/testing-and-ci.md) e [Contribuindo](docs/contributing.md)
 - [CHANGELOG](CHANGELOG.md)
+
+## Licença
+
+[MIT](LICENSE).

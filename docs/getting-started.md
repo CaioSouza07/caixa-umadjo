@@ -4,7 +4,7 @@ Como preparar a máquina e subir o projeto pela primeira vez.
 
 ## Pré-requisitos
 
-- Java 21 e Maven 3.9+
+- Java 21 e Maven 3.9+. Sem Maven instalado, use o wrapper de `apps/api`: `./mvnw` (ou `mvnw.cmd` no Windows) no lugar de `mvn`, que baixa o Maven 3.10.0 na primeira execução
 - Node.js 20.19+, 22.13+ ou 24+ (a CI e a imagem Docker do front usam o 24)
 - Docker com Compose (no Windows, pelo WSL)
 
