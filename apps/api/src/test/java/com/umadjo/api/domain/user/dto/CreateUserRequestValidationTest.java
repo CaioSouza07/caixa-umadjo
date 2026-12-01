@@ -80,13 +80,39 @@ class CreateUserRequestValidationTest {
         assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "123456", null))).isEmpty();
     }
 
+    private static final String PASSWORD_TOO_LONG =
+            "Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)";
+
     @Test
-    @DisplayName("senha é limitada a 72 BYTES: 72 ASCII passa, 73 não; 36 'ç' (72 bytes) passa, 40 'ç' (80 bytes) não")
-    void passwordLimitedInBytes() {
+    @DisplayName("senha com exatamente 72 bytes passa, em ASCII (72 'x') ou com acentos (36 'ç')")
+    void passwordWithExactly72BytesIsValid() {
         assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "x".repeat(72), null))).isEmpty();
-        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "x".repeat(73), null))).containsExactly("password");
         assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "ç".repeat(36), null))).isEmpty();
-        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "ç".repeat(40), null), "password"))
-                .containsExactly("Senha muito longa: máximo de 72 caracteres (acentos e emojis contam como 2 a 4)");
+    }
+
+    @Test
+    @DisplayName("senha com 73 bytes falha com a mensagem em bytes")
+    void passwordWith73BytesIsInvalid() {
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "x".repeat(73), null), "password"))
+                .containsExactly(PASSWORD_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("senha com até 72 caracteres, mas mais de 72 bytes por causa de acentos ou emojis, falha com a mensagem em bytes")
+    void multibytePasswordUnder72CharsButOver72BytesIsInvalid() {
+        String oneAccentOver = "x".repeat(71) + "é";
+        String accents = "ç".repeat(37);
+        String emojis = "😀".repeat(19);
+
+        assertThat(oneAccentOver).hasSize(72);
+        assertThat(accents.codePointCount(0, accents.length())).isLessThanOrEqualTo(72);
+        assertThat(emojis.codePointCount(0, emojis.length())).isLessThanOrEqualTo(72);
+
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", oneAccentOver, null), "password"))
+                .containsExactly(PASSWORD_TOO_LONG);
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", accents, null), "password"))
+                .containsExactly(PASSWORD_TOO_LONG);
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", emojis, null), "password"))
+                .containsExactly(PASSWORD_TOO_LONG);
     }
 }
