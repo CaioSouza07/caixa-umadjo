@@ -8,7 +8,8 @@ em `docs/adr/`, tudo no mesmo PR.
 
 ## Estrutura
 - `apps/api` — Spring Boot 4, Java 21, Maven, PostgreSQL, Flyway, Spring Security, Lombok
-- `apps/web` — React 19 + Vite, JavaScript (JSX), ESLint (Node 20.19+, 22.13+ ou 24+; CI e Docker usam 24)
+- `apps/web` — React 19 + Vite, JavaScript (JSX), Tailwind CSS 4, React Router, React Hook Form + Zod, ESLint
+  (Node 20.19+, 22.13+ ou 24+; CI e Docker usam 24)
 
 ## Comandos
 ### API (em `apps/api`)
@@ -60,6 +61,14 @@ em `docs/adr/`, tudo no mesmo PR.
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
+
+## Arquitetura do front
+- `src/app/` → App e rotas (`router.jsx`); rota que exige login entra como filha do `ProtectedRoute`
+- `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `pages`, `schemas`, `utils`
+- `src/components/ui` → componentes reutilizáveis sem regra de negócio; `src/lib/` → `http.js` e `storage.js`
+- Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),
+  lido de `apps/web/.env*`, não do `.env` da raiz. Tokens visuais no `@theme` de `src/styles/index.css`
+- Sem testes automatizados no front: verificação é `npm run lint` + `npm run build`. Detalhes em `docs/frontend.md`
 
 ## Convenções
 - Migrations Flyway em `src/main/resources/db/migration`, formato `V<n>__descricao.sql`.

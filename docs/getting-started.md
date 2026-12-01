@@ -35,7 +35,7 @@ cd apps/api && mvn spring-boot:run
 cd apps/web && npm install && npm run dev
 ```
 
-Ao subir, a API aplica as migrations do Flyway e cria as tabelas.
+Ao subir, a API aplica as migrations do Flyway e cria as tabelas. O front não precisa de `.env`: sem `VITE_API_URL`, ele chama a API em `http://localhost:8080` ([Configuração](configuration.md#vite_api_url)).
 
 | Serviço | Endereço |
 |---|---|
@@ -63,7 +63,9 @@ Não existe endpoint público de cadastro: o primeiro usuário é criado direto 
 
 Login: `admin@email.com` com a senha escolhida. O mesmo comando troca a senha se o admin já existir. Detalhes em [scripts/README.md](../scripts/README.md#db-create-adminsh).
 
-Para conferir, faça login pela API:
+Para conferir, abra o front (http://localhost:5173, ou http://localhost:3000 no Docker) e entre com `admin@email.com` e a senha escolhida. Sem login, qualquer rota leva para `/login`; depois de entrar, o front mostra a tela `Home` provisória. O funcionamento da tela está em [Front](frontend.md).
+
+Também dá para fazer login direto pela API:
 
 ```bash
 curl -i -X POST http://localhost:8080/auth/login \
@@ -80,6 +82,7 @@ Os erros mais frequentes (porta ocupada, `Permission denied`, `$'\r': command no
 ## Veja também
 
 - [Configuração](configuration.md)
+- [Front](frontend.md)
 - [Banco de dados](database.md)
 - [Testes e CI](testing-and-ci.md)
 - [Índice da documentação](README.md)
