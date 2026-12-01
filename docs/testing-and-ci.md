@@ -4,6 +4,7 @@
 
 ```bash
 cd apps/api && mvn test          # não precisa de banco nem de .env
+cd apps/api && ./mvnw test        # o mesmo, sem Maven instalado (mvnw.cmd no Windows)
 cd apps/web && npm run lint
 cd apps/web && npm run build
 ```
@@ -14,7 +15,7 @@ Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São 
 
 | Área | Classe de teste | O que cobre |
 |---|---|---|
-| Usuário | `CreateUserRequestValidationTest` | Regras de validação do cadastro |
+| Usuário | `CreateUserRequestValidationTest` | Regras de validação do cadastro, incluindo o limite de 72 bytes da senha com acentos e emojis |
 | Usuário | `UserTest`, `UserMapperTest` | Authorities por role, conversões e normalização de e-mail |
 | Usuário | `UserServiceTest` | Cadastro, e-mail duplicado (inclusive concorrente) e login |
 | Autenticação | `TokenServiceTest` | Geração e validação do JWT |
@@ -34,7 +35,7 @@ O workflow `.github/workflows/ci.yml` roda a cada PR (abertura e cada push), a c
 
 | Job | O que verifica |
 |---|---|
-| API (build + testes) | `mvn -B verify` com Java 21: compila, roda os testes e gera o `.jar`. Se falhar, anexa os relatórios do Surefire ao run |
+| API (build + testes) | `mvn -B verify` com Java 21, usando o Maven do runner (não o wrapper): compila, roda os testes e gera o `.jar`. Se falhar, anexa os relatórios do Surefire ao run |
 | Web (lint + build) | `npm ci`, `npm run lint` e `npm run build` com Node 24 |
 | Scripts (shellcheck) | `shellcheck --exclude=SC1091 scripts/*.sh` |
 | Smoke test (Docker) | Sobe banco, API e front com `./scripts/up.sh` e confere a API e o front |

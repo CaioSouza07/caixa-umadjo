@@ -12,11 +12,11 @@ Hoje a API tem cadastro de usuários, login com JWT e controle de acesso por rol
 
 ## Quickstart
 
-Pré-requisitos: Java 21, Maven 3.9+ (ou o wrapper `./mvnw` de `apps/api`, que baixa o Maven 3.10.0), Node.js 20.19+, 22.13+ ou 24+, e Docker com Compose (no Windows, pelo WSL).
+Pré-requisitos: Java 21, Maven 3.9+ (ou o wrapper `./mvnw` de `apps/api`, que dispensa o Maven instalado e baixa o Maven 3.10.0 na primeira execução), Node.js 20.19+, 22.13+ ou 24+, e Docker com Compose (no Windows, pelo WSL).
 
 1. `cp .env.example .env` e preencha usuário e senha do banco e o `SECURITY_TOKEN_JWT_API`.
 2. Suba o banco: `./scripts/db-up.sh`.
-3. Num terminal, a API: `cd apps/api && mvn spring-boot:run` (http://localhost:8080).
+3. Num terminal, a API: `cd apps/api && mvn spring-boot:run`, ou `./mvnw spring-boot:run` sem Maven instalado (http://localhost:8080).
 4. Em outro, o front: `cd apps/web && npm install && npm run dev` (http://localhost:5173).
 5. No primeiro acesso, crie o admin: `./scripts/db-create-admin.sh <senha>` e entre no front com `admin@email.com`.
 

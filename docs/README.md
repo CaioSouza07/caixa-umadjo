@@ -35,3 +35,4 @@
 - [Front](frontend.md)
 - [Scripts](../scripts/README.md)
 - [CHANGELOG](../CHANGELOG.md)
+- [Licença (MIT)](../LICENSE)

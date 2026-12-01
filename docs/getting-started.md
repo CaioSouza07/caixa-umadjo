@@ -30,7 +30,7 @@ Banco no Docker, API e front rodando na máquina (o uso mais comum):
 ```bash
 ./scripts/db-up.sh
 
-cd apps/api && mvn spring-boot:run
+cd apps/api && mvn spring-boot:run   # sem Maven instalado: ./mvnw spring-boot:run
 
 cd apps/web && npm install && npm run dev
 ```

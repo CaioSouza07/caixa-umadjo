@@ -4,7 +4,7 @@ Toda a configuração vem do `.env` na raiz do repositório, criado a partir do 
 
 ## Como a API lê o `.env`
 
-O `application.yaml` importa `../../.env` como arquivo de propriedades (`optional:file:../../.env[.properties]`). Por isso o `mvn spring-boot:run` precisa ser executado dentro de `apps/api`. Variáveis de ambiente do sistema têm precedência sobre o arquivo, e é assim que o compose sobrescreve valores no modo Docker.
+O `application.yaml` importa `../../.env` como arquivo de propriedades (`optional:file:../../.env[.properties]`). Por isso o `mvn spring-boot:run` (ou `./mvnw spring-boot:run`) precisa ser executado dentro de `apps/api`. Variáveis de ambiente do sistema têm precedência sobre o arquivo, e é assim que o compose sobrescreve valores no modo Docker.
 
 Os testes (`mvn test`) não usam o `.env`.
 
