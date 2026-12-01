@@ -35,6 +35,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- Documentação atualizada depois do #9: `./mvnw` como alternativa ao `mvn` nos comandos, limite da senha em bytes com a mensagem exata em `docs/api/auth.md`, link da licença no índice de `docs/` e proteção da `main` em `docs/contributing.md`. (#10)
 - Em caso de falha, o `scripts/up.sh` sugere `./scripts/logs.sh api` em vez de `docker logs caixa-umadjo-api`; comentário do `infra/docker-compose.yml` explica o uso sozinho e combinado com o `docker-compose.app.yml`. (#9)
 - Front reorganizado por responsabilidade em `app/`, `features/`, `components/`, `layouts/`, `lib/`, `config/`, `pages/` e `styles/`. (#5)
 - `README.md` reduzido a resumo e quickstart, com o detalhe movido para `docs/`. `apps/web/README.md` passa a apontar para `docs/`.
