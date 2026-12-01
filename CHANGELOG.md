@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Proteção da `main` no GitHub: o merge exige os 4 jobs da CI (API, Web, Scripts e Smoke test), sem review obrigatório e sem valer para administradores. Configurada depois do merge do #9.
 - Maven wrapper versionado em `apps/api` (`mvnw` e `mvnw.cmd`, Maven 3.10.0), para compilar e testar a API sem Maven instalado. (#9)
 - Licença MIT (`LICENSE` na raiz) e metadados do `pom.xml` da API preenchidos (nome, descrição, URL, licença e SCM). (#9)
 - Tela de login do front (`apps/web`) integrada com `POST /auth/login`: validação com React Hook Form + Zod (mesmas mensagens da API), erros `400` no campo correspondente e `401`/falha de rede num alerta, botão para mostrar e ocultar a senha. (#5)
