@@ -214,7 +214,7 @@ Apontadas no code review e no QA do #12 e aceitas para o merge:
 
 ## Dados mockados
 
-Ainda não existem endpoints de lançamentos nem de cantina na API, e o front não faz nenhuma chamada para esses dados. Os lançamentos e os fiados são gerados em memória quando o `AppLayout` monta: o que o usuário lança fica só no estado do React, e recarregar a página, ou sair e entrar de novo, volta aos mocks. Todos os valores do dashboard (saldo, indicadores, gráfico, fiados, fechamento e últimos lançamentos) vêm desses mocks somados ao que foi lançado na sessão.
+A API já tem os endpoints de lançamentos e do saldo de abertura (#28, [API: lançamentos](api/transactions.md)), mas o front ainda não os usa; os de cantina ainda não existem. O front não faz nenhuma chamada para esses dados. Os lançamentos e os fiados são gerados em memória quando o `AppLayout` monta: o que o usuário lança fica só no estado do React, e recarregar a página, ou sair e entrar de novo, volta aos mocks. Todos os valores do dashboard (saldo, indicadores, gráfico, fiados, fechamento e últimos lançamentos) vêm desses mocks somados ao que foi lançado na sessão.
 
 | Arquivo | Conteúdo |
 |---|---|

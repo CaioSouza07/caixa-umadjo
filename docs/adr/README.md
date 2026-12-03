@@ -12,6 +12,8 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0004](0004-compose-separado-banco-e-app.md) | Compose separado para banco e para as aplicações | Aceito |
 | [0005](0005-smoke-so-sobe-e-responde.md) | Smoke test da CI só verifica se sobe e responde | Aceito |
 | [0006](0006-dados-mock-no-front-ate-existir-a-api.md) | Dados mock no front até existir a API de lançamentos | Aceito |
+| [0007](0007-controllers-no-dominio.md) | Controllers de domínio em `domain/<entidade>/controller` | Aceito |
+| [0008](0008-centavos-e-fuso-de-sao-paulo.md) | Dinheiro em centavos inteiros e datas pelo `Clock` em `America/Sao_Paulo` | Aceito |
 
 ## Criando um ADR
 

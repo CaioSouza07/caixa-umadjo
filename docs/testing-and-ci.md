@@ -11,7 +11,7 @@ cd apps/web && npm run build
 
 ### API
 
-Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais um `@WebMvcTest` para a configuração de segurança. Nenhum usa banco real.
+Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais `@WebMvcTest` para os controllers e as regras de acesso. Nenhum usa banco real: as consultas agregadas do resumo só rodam contra o Postgres de verdade (no smoke test, que aplica as migrations, ou num teste manual). Testes que dependem de "hoje" usam um `Clock` fixo em `America/Sao_Paulo` (no `@WebMvcTest`, via `@TestBean`).
 
 | Área | Classe de teste | O que cobre |
 |---|---|---|
@@ -22,6 +22,15 @@ Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São 
 | Autenticação | `SecurityFilterTest` | Leitura do `Bearer`, token inválido, usuário inativo ou removido |
 | Autenticação | `SecurityErrorHandlerTest` | Respostas 401 e 403 do Spring Security |
 | Autenticação | `AuthControllerSecurityTest` | Regras de acesso das rotas (`@WebMvcTest`) |
+| Lançamentos | `TransactionRequestValidationTest` | Mensagens de cada campo, data futura com `ClockProvider` fixo, limite de 120 caracteres depois de normalizar, `CANTINA` recusado |
+| Lançamentos | `DescriptionNormalizerTest`, `TransactionMapperTest` | Normalização da descrição e chave de busca sem acento; conversões |
+| Lançamentos | `MonthRangeTest` | Validação de período: formato, mês ausente, ordem, mês atual no fuso de São Paulo, limite de 36 meses |
+| Lançamentos | `SearchQueryTest` | `q` como valor em formato brasileiro (`86`, `86,4`, `1.234,56`) e o que não é valor |
+| Lançamentos | `TransactionSummaryCalculatorTest` | Saldo mês a mês, meses sem movimento, período e semanas (inclusive fevereiro bissexto) |
+| Lançamentos | `TransactionServiceTest` | Criação, `404`, `409` para `CANTINA`/`FIADO`, paginação e ordem, resumo |
+| Lançamentos | `TransactionControllerTest` | `201`, `400` com `details`, `404`, `409`, `204`, `401` sem token e parâmetros inválidos (`@WebMvcTest`) |
+| Saldo de abertura | `CashSettingsServiceTest`, `CashSettingsControllerTest` | Leitura e atualização; `403` no `PUT` como `COMMON`, `401` e validação (`@WebMvcTest`) |
+| Relógio | `TimeConfigTest` | `Clock` no fuso `America/Sao_Paulo` |
 | Erros | `GlobalExceptionHandlerTest` | Status e mensagens de cada tipo de erro |
 | Validação | `MaxBytesValidatorTest` | Limite de bytes em UTF-8 |
 

@@ -48,7 +48,8 @@ A documentação muda no mesmo PR que o código: README, `docs/`, `CLAUDE.md` e,
 
 ## Convenções do código
 
-- **API**: uma pasta por entidade em `domain/<entidade>/` (`dto`, `entity`, `mapper`, `repository`, `service`); autenticação, erros e validações em `infra/` ([Arquitetura](architecture.md#api)).
+- **API**: uma pasta por entidade em `domain/<entidade>/` (`controller`, `dto`, `entity`, `mapper`, `repository`, `service`); controller de domínio em `domain/<entidade>/controller` (só o `AuthController` fica em `infra/authentication/controller`); autenticação, erros, validações e o `Clock` em `infra/` ([Arquitetura](architecture.md#api)).
+- **Datas e dinheiro**: "hoje" e "mês atual" sempre pelo `Clock` injetado (fuso `America/Sao_Paulo`), nunca `LocalDate.now()` sem relógio; valores em centavos inteiros ([ADR 0008](adr/0008-centavos-e-fuso-de-sao-paulo.md)).
 - **Web**: uma pasta por funcionalidade em `src/features/<feature>/`; componentes genéricos em `src/components/ui`; acesso à API e ao `localStorage` só por `src/lib/` ([Front](frontend.md#estrutura)).
 - **Migrations**: `V<n>__descricao.sql`; nunca editar uma já aplicada ([Banco de dados](database.md#migrations)).
 - **Variáveis de ambiente**: toda variável nova entra no `.env.example`, em [Configuração](configuration.md) e, se não tiver valor padrão, no step "Criar .env de CI" da CI.
