@@ -15,7 +15,7 @@
 | Documento | Conteúdo |
 |---|---|
 | [Arquitetura](architecture.md) | Visão do monorepo, camadas da API e fluxo de autenticação |
-| [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
+| [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, área logada (layout, dashboard, modal e toast), dados mockados, cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
 | [API: autenticação](api/auth.md) | `POST /auth/login`, `POST /auth/register`, JWT e roles |
 | [API: erros](api/errors.md) | Formato padrão das respostas de erro e tabela de status |
 | [Banco de dados](database.md) | Tabela `users`, migrations do Flyway e scripts do banco |

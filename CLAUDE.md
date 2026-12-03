@@ -65,11 +65,18 @@ em `docs/adr/`, tudo no mesmo PR.
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
 
 ## Arquitetura do front
-- `src/app/` → App e rotas (`router.jsx`); rota que exige login entra como filha do `ProtectedRoute`
-- `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `pages`, `schemas`, `utils`
-- `src/components/ui` → componentes reutilizáveis sem regra de negócio; `src/lib/` → `http.js` e `storage.js`
+- `src/app/` → App e rotas (`router.jsx`); rota que exige login entra como filha do `AppLayout`
+  (dentro do `ProtectedRoute`)
+- `src/layouts/AppLayout.jsx` → layout da área logada (header, menu do usuário, navegação lateral no desktop e
+  inferior abaixo de 900px) e providers da área logada (toast, lançamentos e modal "Novo lançamento")
+- `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
+- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória,
+  gerados em relação à data atual (sem API). Valores em centavos inteiros; cálculos em `utils/` (funções puras)
+- `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal` e `toast/`);
+  `src/lib/` → `http.js`, `storage.js`, `format.js` e `date.js`
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),
   lido de `apps/web/.env*`, não do `.env` da raiz. Tokens visuais no `@theme` de `src/styles/index.css`
+  (cor nova vira token novo; breakpoint `desktop` = 900px)
 - Sem testes automatizados no front: verificação é `npm run lint` + `npm run build`. Detalhes em `docs/frontend.md`
 
 ## Convenções

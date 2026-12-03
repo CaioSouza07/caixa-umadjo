@@ -19,7 +19,7 @@ flowchart LR
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
 ```
 
-Hoje a API implementa cadastro de usuários, login e controle de acesso por role. O front tem a tela de login, com sessão no navegador e rotas protegidas, e uma tela `Home` provisória.
+Hoje a API implementa cadastro de usuários, login e controle de acesso por role. O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento", ainda com dados mock em memória.
 
 ## API
 
@@ -77,7 +77,7 @@ sequenceDiagram
 
 ## Front
 
-O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tailwind CSS 4, React Router, React Hook Form + Zod e ESLint. O código é organizado por responsabilidade: `app/` (App e rotas), `features/<feature>/` (tudo de uma funcionalidade, como `features/auth`), `components/ui` (componentes reutilizáveis) e `lib/` (cliente HTTP e `localStorage`).
+O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tailwind CSS 4, React Router, React Hook Form + Zod e ESLint. O código é organizado por responsabilidade: `app/` (App e rotas), `features/<feature>/` (tudo de uma funcionalidade, como `features/auth`), `components/ui` (componentes reutilizáveis), `layouts/` (`AuthLayout` e `AppLayout`, o layout da área logada) e `lib/` (cliente HTTP, `localStorage` e formatação).
 
 O login chama `POST /auth/login` e guarda o token e o usuário no `localStorage`. As chamadas seguintes enviam o token no cabeçalho `Authorization`. `/login` só abre para quem está deslogado e `/` exige login. O endereço da API vem de `VITE_API_URL`, fixado no build.
 

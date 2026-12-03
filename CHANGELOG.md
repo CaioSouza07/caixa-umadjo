@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Área logada do front com dados mockados: `AppLayout` (header com menu do usuário e botão "Sair", navegação lateral no desktop e inferior no mobile), dashboard em `/` (saldo, indicadores do mês, gráfico semanal, fiados da cantina, fechamento e últimos lançamentos), modal "Novo lançamento" com validação e toast com "Desfazer", e páginas "Em construção" para Extrato, Tabelas, Cantina, Relatório, Minha conta e Configurações. Lançamentos e fiados são mock em memória, gerados em relação à data atual. A `HomePage` provisória foi removida. (#12)
+- Componentes de UI `Modal`, `SegmentedControl`, `FileField`, `Avatar` e toast (`ToastProvider` + `useToast`), utilitários `lib/format.js` e `lib/date.js`, e tokens novos no `@theme` (cores do dashboard, `radius-panel`, sombras, breakpoint `desktop` de 900px e animação do toast). (#12)
 - Proteção da `main` no GitHub: o merge exige os 4 jobs da CI (API, Web, Scripts e Smoke test), sem review obrigatório e sem valer para administradores. Configurada depois do merge do #9.
 - Maven wrapper versionado em `apps/api` (`mvnw` e `mvnw.cmd`, Maven 3.10.0), para compilar e testar a API sem Maven instalado. (#9)
 - Licença MIT (`LICENSE` na raiz) e metadados do `pom.xml` da API preenchidos (nome, descrição, URL, licença e SCM). (#9)

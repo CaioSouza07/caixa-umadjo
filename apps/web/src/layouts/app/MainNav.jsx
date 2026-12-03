@@ -1,0 +1,62 @@
+import { ChartColumn, LayoutDashboard, Plus, ReceiptText, Store, Table2 } from 'lucide-react'
+import { NavLink } from 'react-router'
+import { useNewTransaction } from '../../features/transactions/hooks/useNewTransaction.js'
+
+const LINKS_BEFORE = [
+  { to: '/', label: 'Painel', Icon: LayoutDashboard },
+  { to: '/extrato', label: 'Extrato', Icon: ReceiptText },
+]
+
+const LINKS_AFTER = [
+  { to: '/tabelas', label: 'Tabelas', Icon: Table2 },
+  { to: '/cantina', label: 'Cantina', Icon: Store },
+  { to: '/relatorio', label: 'Relatório', Icon: ChartColumn, hideOnMobile: true },
+]
+
+const itemBase =
+  'flex h-14 w-16 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors desktop:h-13 desktop:w-15'
+
+function NavItem({ to, label, Icon, hideOnMobile }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) =>
+        `${itemBase} ${isActive ? 'bg-brand text-on-brand' : 'text-ink hover:bg-chip'} ${
+          hideOnMobile ? 'max-desktop:hidden' : ''
+        }`
+      }
+    >
+      <Icon size={20} aria-hidden="true" />
+      <span className="text-[10px] leading-3 font-semibold">{label}</span>
+    </NavLink>
+  )
+}
+
+export default function MainNav() {
+  const { openNewTransaction } = useNewTransaction()
+
+  return (
+    <nav
+      aria-label="Menu principal"
+      className="z-20 box-border flex bg-card max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:items-end max-desktop:justify-around max-desktop:rounded-t-3xl max-desktop:px-2 max-desktop:pt-2 max-desktop:pb-[calc(10px+env(safe-area-inset-bottom))] max-desktop:shadow-nav desktop:flex-col desktop:items-center desktop:gap-1 desktop:self-start desktop:rounded-3xl desktop:p-2"
+    >
+      {LINKS_BEFORE.map((link) => (
+        <NavItem key={link.to} {...link} />
+      ))}
+      <button
+        type="button"
+        onClick={openNewTransaction}
+        aria-label="Novo lançamento"
+        title="Novo lançamento"
+        className="flex shrink-0 flex-col items-center justify-center gap-0.5 transition hover:opacity-85 active:scale-[0.98] max-desktop:-mt-[30px] max-desktop:self-start max-desktop:size-15 max-desktop:rounded-full max-desktop:bg-brand max-desktop:text-on-brand max-desktop:shadow-fab desktop:h-13 desktop:w-15 desktop:rounded-2xl desktop:bg-chip desktop:text-ink"
+      >
+        <Plus size={22} aria-hidden="true" />
+        <span className="text-[10px] leading-3 font-semibold max-desktop:hidden">Novo</span>
+      </button>
+      {LINKS_AFTER.map((link) => (
+        <NavItem key={link.to} {...link} />
+      ))}
+    </nav>
+  )
+}
