@@ -1,9 +1,20 @@
 import { createBrowserRouter, Navigate } from 'react-router'
+import AppLayout from '../layouts/AppLayout.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
 import ProtectedRoute from '../features/auth/components/ProtectedRoute.jsx'
 import PublicOnlyRoute from '../features/auth/components/PublicOnlyRoute.jsx'
 import LoginPage from '../features/auth/pages/LoginPage.jsx'
-import HomePage from '../pages/HomePage.jsx'
+import DashboardPage from '../features/dashboard/pages/DashboardPage.jsx'
+import ComingSoonPage from '../pages/ComingSoonPage.jsx'
+
+const COMING_SOON = [
+  { path: '/extrato', title: 'Extrato' },
+  { path: '/tabelas', title: 'Tabelas' },
+  { path: '/cantina', title: 'Cantina' },
+  { path: '/relatorio', title: 'Relatório' },
+  { path: '/conta', title: 'Minha conta' },
+  { path: '/configuracoes', title: 'Configurações' },
+]
 
 export const router = createBrowserRouter([
   {
@@ -17,7 +28,18 @@ export const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute />,
-    children: [{ path: '/', element: <HomePage /> }],
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { path: '/', element: <DashboardPage /> },
+          ...COMING_SOON.map(({ path, title }) => ({
+            path,
+            element: <ComingSoonPage key={path} title={title} />,
+          })),
+        ],
+      },
+    ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ])
