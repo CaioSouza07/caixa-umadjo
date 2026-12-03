@@ -8,7 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
-- Área logada do front com dados mockados: `AppLayout` (header com menu do usuário e botão "Sair", navegação lateral no desktop e inferior no mobile), dashboard em `/` (saldo, indicadores do mês, gráfico semanal, fiados da cantina, fechamento e últimos lançamentos), modal "Novo lançamento" com validação e toast com "Desfazer", e páginas "Em construção" para Extrato, Tabelas, Cantina, Relatório, Minha conta e Configurações. Lançamentos e fiados são mock em memória, gerados em relação à data atual. A `HomePage` provisória foi removida. (#12)
+- Área logada do front com dados mockados: `AppLayout` (header com menu do usuário e botão "Sair", navegação lateral no desktop e inferior no mobile), dashboard em `/` (saldo, indicadores do mês, gráfico semanal, fiados da cantina, fechamento e últimos lançamentos), modal "Novo lançamento" com validação e toast com "Desfazer", e páginas "Em construção" para Extrato, Tabelas, Cantina, Relatório, Minha conta e Configurações. Lançamentos e fiados são mock em memória, sem chamada à API nem persistência (recarregar volta aos mocks); os do mês atual ficam em dias fixos e podem ter data futura. O modal recusa data depois de hoje e o comprovante não usa `capture`, para o celular oferecer câmera, fotos e arquivos. A `HomePage` provisória foi removida. (#12)
 - Componentes de UI `Modal`, `SegmentedControl`, `FileField`, `Avatar` e toast (`ToastProvider` + `useToast`), utilitários `lib/format.js` e `lib/date.js`, e tokens novos no `@theme` (cores do dashboard, `radius-panel`, sombras, breakpoint `desktop` de 900px e animação do toast). (#12)
 - Proteção da `main` no GitHub: o merge exige os 4 jobs da CI (API, Web, Scripts e Smoke test), sem review obrigatório e sem valer para administradores. Configurada depois do merge do #9.
 - Maven wrapper versionado em `apps/api` (`mvnw` e `mvnw.cmd`, Maven 3.10.0), para compilar e testar a API sem Maven instalado. (#9)
@@ -37,6 +37,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- Documentação atualizada depois do #12: dados do dashboard explicitados como mock e não persistidos em `README.md`, `docs/architecture.md`, `docs/getting-started.md` e `CLAUDE.md`; em `docs/frontend.md`, descrição dos mocks (dias fixos do mês atual, fiado pago, ids), comprovante sem `capture`, `Tab` fechando o menu do usuário, overlay do modal e limitações conhecidas da área logada; ADR 0006 (dados mock no front até existir a API). (#13)
 - Documentação atualizada depois do #9: `./mvnw` como alternativa ao `mvn` nos comandos, limite da senha em bytes com a mensagem exata em `docs/api/auth.md`, link da licença no índice de `docs/` e proteção da `main` em `docs/contributing.md`. (#10)
 - Em caso de falha, o `scripts/up.sh` sugere `./scripts/logs.sh api` em vez de `docker logs caixa-umadjo-api`; comentário do `infra/docker-compose.yml` explica o uso sozinho e combinado com o `docker-compose.app.yml`. (#9)
 - Front reorganizado por responsabilidade em `app/`, `features/`, `components/`, `layouts/`, `lib/`, `config/`, `pages/` e `styles/`. (#5)

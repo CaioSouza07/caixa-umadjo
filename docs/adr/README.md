@@ -11,6 +11,7 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0003](0003-senha-limitada-a-72-bytes.md) | Senha limitada a 72 bytes, não a 72 caracteres | Aceito |
 | [0004](0004-compose-separado-banco-e-app.md) | Compose separado para banco e para as aplicações | Aceito |
 | [0005](0005-smoke-so-sobe-e-responde.md) | Smoke test da CI só verifica se sobe e responde | Aceito |
+| [0006](0006-dados-mock-no-front-ate-existir-a-api.md) | Dados mock no front até existir a API de lançamentos | Aceito |
 
 ## Criando um ADR
 

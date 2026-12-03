@@ -70,8 +70,10 @@ em `docs/adr/`, tudo no mesmo PR.
 - `src/layouts/AppLayout.jsx` → layout da área logada (header, menu do usuário, navegação lateral no desktop e
   inferior abaixo de 900px) e providers da área logada (toast, lançamentos e modal "Novo lançamento")
 - `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
-- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória,
-  gerados em relação à data atual (sem API). Valores em centavos inteiros; cálculos em `utils/` (funções puras)
+- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória, sem API
+  e sem persistência (recarregar volta aos mocks). Meses gerados a partir da data atual; o mês atual usa dias fixos
+  (2, 4, 7, 10, 13, 17 e 20), então o mock pode ter data futura, mas o formulário recusa. Valores em centavos
+  inteiros; cálculos em `utils/` (funções puras). Ver ADR 0006
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal` e `toast/`);
   `src/lib/` → `http.js`, `storage.js`, `format.js` e `date.js`
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),

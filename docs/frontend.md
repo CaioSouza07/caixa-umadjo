@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#11). Os dados da área logada ainda são mock em memória (ver [Dados mockados](#dados-mockados)).
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Os dados da área logada ainda são mock em memória: nada do que é lançado ali vai para a API nem fica salvo (ver [Dados mockados](#dados-mockados)).
 
 ## Stack
 
@@ -38,7 +38,7 @@ src/
       schemas/      loginSchema (Zod)
       utils/        token.js (leitura do exp do JWT) e roles.js (rótulo do papel)
     transactions/   lançamentos do caixa
-      mocks/        transactions.js: gerador de lançamentos relativo à data atual
+      mocks/        transactions.js: lançamentos de exemplo do mês atual e dos 12 meses anteriores
       context/      TransactionsProvider (lista em memória) e NewTransactionProvider (modal)
       hooks/        useTransactions, useNewTransaction, useTransactionForm
       utils/        summary.js: saldo, totais do mês, semanas do gráfico e fechamento (funções puras)
@@ -164,7 +164,7 @@ O `PasswordField` tem um botão para mostrar e ocultar a senha, com `aria-label`
 O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele monta os providers da área logada, nesta ordem: `ToastProvider` → `TransactionsProvider` → `NewTransactionProvider`. Assim, o modal "Novo lançamento" aberto em qualquer tela atualiza o dashboard e mostra o toast. Ao sair, o layout é desmontado e os dados voltam aos mocks no próximo login.
 
 - **Header** (`AppHeader`): `Logo` e "Caixa UMADJO" à esquerda; à direita, o `UserMenu`.
-- **Menu do usuário** (`UserMenu`): chip com avatar (iniciais do primeiro e do último nome do `user.name`), nome (truncado em 160px) e papel (`ADMIN` → "Administrador", `COMMON` → "Membro"). No mobile, só avatar e seta. O chip abre um menu (`role="menu"`) com nome e papel no topo e os itens **Minha conta**, **Configurações** e **Sair**. O menu fecha com clique fora, `Esc` (o foco volta ao chip) e ao escolher um item; as setas, `Home` e `End` movem o foco entre os itens. O item da rota atual fica destacado (`aria-current="page"`).
+- **Menu do usuário** (`UserMenu`): chip com avatar (iniciais do primeiro e do último nome do `user.name`), nome (truncado em 160px) e papel (`ADMIN` → "Administrador", `COMMON` → "Membro"). No mobile, só avatar e seta. O chip abre um menu (`role="menu"`) com nome e papel no topo e os itens **Minha conta**, **Configurações** e **Sair**. O menu fecha com clique fora, `Esc` (o foco volta ao chip), `Tab` e ao escolher um item; as setas, `Home` e `End` movem o foco entre os itens. O item da rota atual fica destacado (`aria-current="page"`).
 - **Navegação principal** (`MainNav`, `<nav aria-label="Menu principal">`): Painel, Extrato, **Novo**, Tabelas, Cantina e Relatório. Os links usam `NavLink`; o ativo fica com fundo `brand` e `aria-current="page"`. **Novo** é um botão (`aria-label="Novo lançamento"`) que abre o modal em qualquer rota, com Entrada pré-selecionada.
 
 | Largura | Navegação | Rolagem |
@@ -193,26 +193,35 @@ O `NewTransactionProvider` guarda se o modal está aberto e expõe `openNewTrans
 
 | Campo | Comportamento | Mensagem de erro |
 |---|---|---|
-| Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada | — |
+| Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada. O modal não lança `CANTINA`: esse tipo só aparece nos mocks | — |
 | Valor (R$) | `inputMode="decimal"`, aceita `25`, `25,5` e `1.234,56` (`parseDecimalBR`) | `Informe um valor maior que zero, por exemplo 25,00.` |
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
 | Data | `type="date"`, padrão hoje, `max` = hoje. Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação) | `Informe a data do lançamento.` / `A data não pode ser depois de hoje.` |
-| Comprovante | Opcional, PDF, JPG ou PNG (`FileField`). O arquivo não é enviado: só registra `hasReceipt: true` | `Envie um arquivo PDF, JPG ou PNG.` |
+| Comprovante | Opcional, PDF, JPG ou PNG (`FileField`, com `accept`). Sem o atributo `capture`, para o celular oferecer câmera, fotos e arquivos em vez de abrir direto a câmera. O arquivo não é enviado: só registra `hasReceipt: true` | `Envie um arquivo PDF, JPG ou PNG.` |
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
 - O botão principal muda de texto: "Registrar entrada" ou "Registrar saída".
 - Ao salvar, chama `addTransaction`, fecha o modal e mostra o toast "Entrada de R$ 25,00 registrada." (ou "Saída de ..."), com o botão "Desfazer". O "Desfazer" chama `removeTransaction(id)` e troca o toast por "Lançamento desfeito.".
 
+### Limitações conhecidas
+
+Apontadas no code review e no QA do #12 e aceitas para o merge:
+
+- Do dia 1 ao 6 do mês, um lançamento novo com data de hoje pode não aparecer em "Últimos lançamentos": os mocks do mês atual com data futura ocupam as 5 vagas da lista (ver [Dados mockados](#dados-mockados)). Saldo, indicadores, gráfico e fechamento atualizam normalmente. Com a API real isso não acontece, porque o formulário recusa data futura.
+- O campo Valor não tem máximo. Valores muito altos (por exemplo, `999.999.999,99`) estouram o card do saldo.
+- Ao escolher "Minha conta" ou "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`.
+- Recarregar a página ou sair e entrar de novo descarta o que foi lançado e volta aos mocks.
+
 ## Dados mockados
 
-Ainda não existem endpoints de lançamentos nem de cantina. Por isso, os dados da área logada são gerados em memória, em relação à data atual, e recarregar a página volta aos mocks.
+Ainda não existem endpoints de lançamentos nem de cantina na API, e o front não faz nenhuma chamada para esses dados. Os lançamentos e os fiados são gerados em memória quando o `AppLayout` monta: o que o usuário lança fica só no estado do React, e recarregar a página, ou sair e entrar de novo, volta aos mocks. Todos os valores do dashboard (saldo, indicadores, gráfico, fiados, fechamento e últimos lançamentos) vêm desses mocks somados ao que foi lançado na sessão.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `features/transactions/mocks/transactions.js` | `INITIAL_BALANCE_CENTS` (R$ 350,00) e `createMockTransactions(today)`: 7 lançamentos no mês atual, com `CANTINA`, e 5 ou 6 por mês nos 12 meses anteriores |
-| `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` |
+| `features/transactions/mocks/transactions.js` | `INITIAL_BALANCE_CENTS` (R$ 350,00) e `createMockTransactions(today)`: 7 lançamentos no mês atual, com um `CANTINA`, e 5 ou 6 por mês nos 12 meses anteriores (meses calculados a partir de `today`, com valores que variam um pouco de mês a mês) |
+| `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` (Ana Clara Souza, R$ 25,00), que o dashboard ignora. As datas das cantinas são o dia 1 do mês atual e o dia 20 do mês anterior |
 
-Os lançamentos do mês atual usam dias fixos (2, 4, 7, 10, 13, 17 e 20), para o gráfico ter movimento nas semanas 1 a 3 e a semana 4 ficar vazia em qualquer dia do mês, exercitando o "Sem movimento". Por isso o mock pode ter lançamentos com data futura, que entram no saldo e nos "Últimos lançamentos". O formulário continua recusando datas depois de hoje: essa regra vale só para o que o usuário lança.
+Os lançamentos do mês atual usam dias fixos (2, 4, 7, 10, 13, 17 e 20), para o gráfico ter movimento nas semanas 1 a 3 e a semana 4 ficar vazia em qualquer dia do mês, exercitando o "Sem movimento". Por isso o mock pode ter lançamentos com data futura, que entram no saldo, no fechamento e nos "Últimos lançamentos" (no começo do mês, eles podem ocupar a lista inteira; ver [Limitações conhecidas](#limitações-conhecidas)). O formulário continua recusando datas depois de hoje: essa regra vale só para o que o usuário lança. Os ids dos mocks seguem `mock-AAAA-MM-n`, e os dos lançamentos da sessão, `local-n`.
 
 Modelo dos dados, com valores sempre em **centavos inteiros** (a conversão para reais só acontece na exibição):
 
@@ -240,7 +249,7 @@ Além dos componentes do login, `components/ui` tem:
 |---|---|
 | `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login |
 | `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
-| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
+| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover". Ao escolher ou remover, o foco vai para o controle que aparece no lugar ("Remover" ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
@@ -302,7 +311,7 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5 e do #11 e não existem no front hoje:
+Ficaram fora do escopo do #5 e do #12 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
