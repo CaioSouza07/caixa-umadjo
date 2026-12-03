@@ -43,6 +43,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> {
                     authorize.requestMatchers("/auth/login").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/auth/register").hasRole("ADMIN");
+                    authorize.requestMatchers(HttpMethod.PUT, "/settings/cash").hasRole("ADMIN");
                     authorize.requestMatchers("/error").permitAll();
                     authorize.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
                     authorize.anyRequest().authenticated();
