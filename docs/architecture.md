@@ -19,7 +19,7 @@ flowchart LR
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
 ```
 
-Hoje a API implementa cadastro de usuários, login e controle de acesso por role. O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento", ainda com dados mock em memória.
+Hoje a API implementa cadastro de usuários, login e controle de acesso por role. O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". Lançamentos e fiados ainda não existem na API: no front, eles são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
 
 ## API
 
@@ -77,9 +77,11 @@ sequenceDiagram
 
 ## Front
 
-O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tailwind CSS 4, React Router, React Hook Form + Zod e ESLint. O código é organizado por responsabilidade: `app/` (App e rotas), `features/<feature>/` (tudo de uma funcionalidade, como `features/auth`), `components/ui` (componentes reutilizáveis), `layouts/` (`AuthLayout` e `AppLayout`, o layout da área logada) e `lib/` (cliente HTTP, `localStorage` e formatação).
+O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tailwind CSS 4, React Router, React Hook Form + Zod e ESLint. O código é organizado por responsabilidade: `app/` (App e rotas), `features/<feature>/` (tudo de uma funcionalidade, como `features/auth`), `components/ui` (componentes reutilizáveis), `layouts/` (`AuthLayout` e `AppLayout`, o layout da área logada), `pages/` (`ComingSoonPage`, das telas "Em construção") e `lib/` (cliente HTTP, `localStorage`, formatação e datas).
 
-O login chama `POST /auth/login` e guarda o token e o usuário no `localStorage`. As chamadas seguintes enviam o token no cabeçalho `Authorization`. `/login` só abre para quem está deslogado e `/` exige login. O endereço da API vem de `VITE_API_URL`, fixado no build.
+O login chama `POST /auth/login` e guarda o token e o usuário no `localStorage`. As chamadas seguintes enviam o token no cabeçalho `Authorization`. `/login` só abre para quem está deslogado, e `/` e as demais rotas da área logada exigem login. O endereço da API vem de `VITE_API_URL`, fixado no build.
+
+Hoje o login é a única chamada do front à API. O dashboard (`features/dashboard`) lê lançamentos e fiados de providers (`TransactionsProvider` e `useFiados`) que geram dados mock em memória; os cálculos ficam em funções puras em `utils/`, e os componentes só recebem valores prontos. Quando existirem os endpoints, a troca acontece só nessa camada de dados ([Front: dados mockados](frontend.md#dados-mockados)).
 
 No Docker, ele é compilado com Node 24 e servido por nginx, com fallback de rotas para o `index.html` (`apps/web/nginx.conf`). Detalhes em [Front](frontend.md).
 
