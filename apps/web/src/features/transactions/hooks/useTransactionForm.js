@@ -39,5 +39,5 @@ export function useTransactionForm({ onSaved }) {
 
   const type = useWatch({ control, name: 'type' })
 
-  return { register, control, type, errors: formState.errors, onSubmit }
+  return { register, control, type, today: todayISO(), errors: formState.errors, onSubmit }
 }

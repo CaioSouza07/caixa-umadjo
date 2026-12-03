@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+const openModals = []
+
 function focusableIn(container) {
   return [...container.querySelectorAll(FOCUSABLE)].filter(
     (element) => element.getClientRects().length > 0,
@@ -30,39 +32,47 @@ export default function Modal({ title, onClose, footer, children }) {
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
 
+    const handleKeyDown = (event) => {
+      if (event.defaultPrevented || openModals[openModals.length - 1] !== dialog) return
+
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const elements = focusableIn(dialog)
+      if (elements.length === 0) {
+        event.preventDefault()
+        return
+      }
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      const active = document.activeElement
+      const outside = !dialog.contains(active)
+
+      if (event.shiftKey && (active === first || outside)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    openModals.push(dialog)
+    document.addEventListener('keydown', handleKeyDown)
+
     return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      openModals.splice(openModals.indexOf(dialog), 1)
       document.body.style.overflow = overflow
       if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
         previouslyFocused.focus()
       }
     }
   }, [])
-
-  const handleKeyDown = (event) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation()
-      onCloseRef.current()
-      return
-    }
-    if (event.key !== 'Tab') return
-
-    const elements = focusableIn(dialogRef.current)
-    if (elements.length === 0) {
-      event.preventDefault()
-      return
-    }
-    const first = elements[0]
-    const last = elements[elements.length - 1]
-    const active = document.activeElement
-
-    if (event.shiftKey && (active === first || !dialogRef.current.contains(active))) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
 
   return createPortal(
     <div
@@ -81,7 +91,6 @@ export default function Modal({ title, onClose, footer, children }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         className="box-border flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-card bg-card shadow-overlay outline-none desktop:max-h-full desktop:max-w-110 desktop:rounded-card"
       >
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-4 desktop:px-6 desktop:pt-6">

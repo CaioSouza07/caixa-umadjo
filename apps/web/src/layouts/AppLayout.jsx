@@ -15,7 +15,10 @@ export default function AppLayout() {
               <AppHeader />
               <div className="flex flex-col gap-4 desktop:min-h-0 desktop:flex-1 desktop:flex-row">
                 <MainNav />
-                <main className="flex min-w-0 flex-1 flex-col gap-4 desktop:min-h-0 desktop:overflow-x-hidden desktop:overflow-y-auto desktop:pr-1">
+                <main
+                  tabIndex={-1}
+                  className="flex min-w-0 outline-none flex-1 flex-col gap-4 desktop:min-h-0 desktop:overflow-x-hidden desktop:overflow-y-auto desktop:pr-1"
+                >
                   <Outlet />
                 </main>
               </div>

@@ -31,7 +31,9 @@ const TYPE_OPTIONS = [
 ]
 
 export default function NewTransactionModal({ onClose }) {
-  const { register, control, type, errors, onSubmit } = useTransactionForm({ onSaved: onClose })
+  const { register, control, type, today, errors, onSubmit } = useTransactionForm({
+    onSaved: onClose,
+  })
 
   return (
     <Modal
@@ -80,7 +82,13 @@ export default function NewTransactionModal({ onClose }) {
           error={errors.description?.message}
           {...register('description')}
         />
-        <TextField label="Data" type="date" error={errors.date?.message} {...register('date')} />
+        <TextField
+          label="Data"
+          type="date"
+          max={today}
+          error={errors.date?.message}
+          {...register('date')}
+        />
         <Controller
           name="receipt"
           control={control}
@@ -88,7 +96,6 @@ export default function NewTransactionModal({ onClose }) {
             <FileField
               label="Comprovante"
               accept={RECEIPT_TYPES.join(',')}
-              capture
               file={field.value}
               onChange={field.onChange}
               ref={field.ref}

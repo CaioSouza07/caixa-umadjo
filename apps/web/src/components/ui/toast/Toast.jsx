@@ -12,6 +12,8 @@ const variants = {
 
 export default function Toast({ toast, onDismiss }) {
   const timer = useRef(null)
+  const hovered = useRef(false)
+  const focused = useRef(false)
   const { id, message, variant, action } = toast
   const { className, Icon } = variants[variant] ?? variants.neutral
 
@@ -23,8 +25,11 @@ export default function Toast({ toast, onDismiss }) {
     [id, onDismiss],
   )
 
-  const pause = () => clearTimeout(timer.current)
-  const resume = () => schedule(DURATION_AFTER_HOVER)
+  const track = (flag, value) => {
+    flag.current = value
+    if (hovered.current || focused.current) clearTimeout(timer.current)
+    else schedule(DURATION_AFTER_HOVER)
+  }
 
   useEffect(() => {
     schedule(action ? DURATION_WITH_ACTION : DURATION)
@@ -33,10 +38,12 @@ export default function Toast({ toast, onDismiss }) {
 
   return (
     <div
-      onMouseEnter={pause}
-      onMouseLeave={resume}
-      onFocus={pause}
-      onBlur={resume}
+      onMouseEnter={() => track(hovered, true)}
+      onMouseLeave={() => track(hovered, false)}
+      onFocus={() => track(focused, true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) track(focused, false)
+      }}
       className={`pointer-events-auto box-border flex w-full items-center gap-2.5 rounded-2xl py-2.5 pr-2 pl-3.5 text-sm font-medium text-on-brand shadow-overlay motion-safe:animate-toast-in desktop:w-max desktop:max-w-105 ${className}`}
     >
       <span className="flex size-5.5 shrink-0 items-center justify-center rounded-full bg-on-brand/20">

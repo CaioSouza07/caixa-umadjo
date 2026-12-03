@@ -100,7 +100,6 @@ const PREVIOUS_MONTH = [
 ]
 
 const PREVIOUS_MONTHS = 12
-const WEEKS_WITH_MOVEMENT_END = 21
 
 function variation(monthOffset, index) {
   return ((monthOffset * 7 + index * 3) % 9) * 150
@@ -113,14 +112,6 @@ function previousMonthEntries(year, month, monthOffset) {
     ...entry,
     day: Math.min(entry.day, lastDay),
     amountCents: entry.amountCents + variation(monthOffset, index),
-  }))
-}
-
-function currentMonthEntries(today) {
-  const limit = Math.min(today.getDate(), WEEKS_WITH_MOVEMENT_END)
-  return CURRENT_MONTH.map((entry) => ({
-    ...entry,
-    day: Math.max(1, Math.round((entry.day * limit) / WEEKS_WITH_MOVEMENT_END)),
   }))
 }
 
@@ -149,6 +140,6 @@ export function createMockTransactions(today = new Date()) {
     )
   }
 
-  transactions.push(...toTransactions(year, month, currentMonthEntries(today)))
+  transactions.push(...toTransactions(year, month, CURRENT_MONTH))
   return transactions
 }

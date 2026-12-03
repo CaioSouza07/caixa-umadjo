@@ -1,26 +1,39 @@
 import { Paperclip } from 'lucide-react'
-import { useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef } from 'react'
 
-export default function FileField({
-  label,
-  accept,
-  capture,
-  file,
-  onChange,
-  error,
-  ref,
-  children,
-}) {
+export default function FileField({ label, accept, file, onChange, error, ref, children }) {
   const id = useId()
   const inputRef = useRef(null)
+  const controlRef = useRef(null)
+  const refocus = useRef(false)
   const messageId = `${id}-message`
+
+  const setControl = useCallback(
+    (element) => {
+      controlRef.current = element
+      if (typeof ref === 'function') ref(element)
+      else if (ref) ref.current = element
+    },
+    [ref],
+  )
+
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    controlRef.current?.focus()
+  }, [file])
+
+  const change = (next) => {
+    refocus.current = true
+    onChange(next)
+  }
 
   const pick = () => inputRef.current?.click()
 
   const handleChange = (event) => {
     const selected = event.target.files?.[0] ?? null
     event.target.value = ''
-    if (selected) onChange(selected)
+    if (selected) change(selected)
   }
 
   const border = error ? 'border-2 border-danger' : 'border border-dashed border-field'
@@ -34,7 +47,6 @@ export default function FileField({
         ref={inputRef}
         type="file"
         accept={accept}
-        capture={capture}
         onChange={handleChange}
         tabIndex={-1}
         aria-hidden="true"
@@ -49,9 +61,9 @@ export default function FileField({
             <span className="truncate">{file.name}</span>
           </span>
           <button
-            ref={ref}
+            ref={setControl}
             type="button"
-            onClick={() => onChange(null)}
+            onClick={() => change(null)}
             aria-describedby={error ? messageId : undefined}
             className="h-11 shrink-0 rounded-full bg-card px-3.5 text-[13px] font-semibold text-danger"
           >
@@ -60,7 +72,7 @@ export default function FileField({
         </div>
       ) : (
         <button
-          ref={ref}
+          ref={setControl}
           type="button"
           onClick={pick}
           aria-labelledby={`${id}-label ${id}-hint`}

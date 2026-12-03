@@ -19,7 +19,7 @@ function StatCard({ type, label, valueCents, note, className = '' }) {
 export default function StatCards({ monthName, totals }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-2 gap-3 @min-[600px]:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 desktop:@min-[600px]:grid-cols-3">
         <StatCard
           type="IN"
           label="Entradas"
@@ -32,7 +32,7 @@ export default function StatCards({ monthName, totals }) {
           label="Cantina"
           valueCents={totals.cantinaCents}
           note="Vendas lançadas no mês"
-          className="col-span-2 @min-[600px]:col-span-1"
+          className="col-span-2 desktop:@min-[600px]:col-span-1"
         />
       </div>
     </div>
