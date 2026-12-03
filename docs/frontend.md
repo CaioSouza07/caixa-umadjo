@@ -185,7 +185,7 @@ A `DashboardPage` (`features/dashboard`) lê os lançamentos do `useTransactions
 | Fechamento | Mês atual, fixo: saldo inicial (acumulado até o fim do mês anterior), entradas, saídas e saldo final |
 | Últimos lançamentos | Os 5 mais recentes (data desc; no empate, o lançado por último primeiro). Ainda não são clicáveis |
 
-No mobile, a coluna "Caixa do departamento" (saldo e últimos lançamentos) vem primeiro. Os indicadores usam uma container query: com menos de 600px de largura útil (mobile e desktop estreito), ficam em 2 colunas, com Cantina ocupando a linha inteira.
+No mobile, a coluna "Caixa do departamento" (saldo e últimos lançamentos) vem primeiro. Os indicadores ficam em 2 colunas, com Cantina ocupando a linha inteira, abaixo de 900px e também no desktop quando a coluna tem menos de 600px de largura útil (container query); nos outros casos, 3 colunas.
 
 ### Modal "Novo lançamento"
 
@@ -196,7 +196,7 @@ O `NewTransactionProvider` guarda se o modal está aberto e expõe `openNewTrans
 | Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada | — |
 | Valor (R$) | `inputMode="decimal"`, aceita `25`, `25,5` e `1.234,56` (`parseDecimalBR`) | `Informe um valor maior que zero, por exemplo 25,00.` |
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
-| Data | `type="date"`, padrão hoje | `Informe a data do lançamento.` |
+| Data | `type="date"`, padrão hoje, `max` = hoje. Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação) | `Informe a data do lançamento.` / `A data não pode ser depois de hoje.` |
 | Comprovante | Opcional, PDF, JPG ou PNG (`FileField`). O arquivo não é enviado: só registra `hasReceipt: true` | `Envie um arquivo PDF, JPG ou PNG.` |
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
@@ -212,7 +212,7 @@ Ainda não existem endpoints de lançamentos nem de cantina. Por isso, os dados 
 | `features/transactions/mocks/transactions.js` | `INITIAL_BALANCE_CENTS` (R$ 350,00) e `createMockTransactions(today)`: 7 lançamentos no mês atual, com `CANTINA`, e 5 ou 6 por mês nos 12 meses anteriores |
 | `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` |
 
-Os lançamentos do mês atual ficam nas semanas 1 a 3 e nunca têm data futura: os dias são distribuídos entre o dia 1 e o menor valor entre hoje e o dia 21. No início do mês, então, eles se concentram nos primeiros dias. A semana 4 fica sempre vazia, para exercitar o "Sem movimento".
+Os lançamentos do mês atual usam dias fixos (2, 4, 7, 10, 13, 17 e 20), para o gráfico ter movimento nas semanas 1 a 3 e a semana 4 ficar vazia em qualquer dia do mês, exercitando o "Sem movimento". Por isso o mock pode ter lançamentos com data futura, que entram no saldo e nos "Últimos lançamentos". O formulário continua recusando datas depois de hoje: essa regra vale só para o que o usuário lança.
 
 Modelo dos dados, com valores sempre em **centavos inteiros** (a conversão para reais só acontece na exibição):
 
@@ -240,9 +240,9 @@ Além dos componentes do login, `components/ui` tem:
 |---|---|
 | `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login |
 | `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
-| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc`, clique no overlay e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
+| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
-| `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover" |
+| `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover". Ao escolher ou remover, o foco vai para o controle que aparece no lugar ("Remover" ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
 
 ### Toast
@@ -251,8 +251,9 @@ O `ToastProvider` (`components/ui/toast`) fica no `AppLayout` e expõe `useToast
 
 - `variant`: `success` (fundo `success`) ou `neutral` (fundo `brand`). `action` é opcional: `{ label, onClick }`.
 - Mostra um toast por vez. Um `show` novo substitui o atual.
-- Some sozinho depois de 4s, ou 7s quando tem ação. Com o mouse (ou o foco) em cima, o tempo pausa; ao sair, ele some em 3s.
-- Fica no canto inferior direito no desktop e ocupa a largura, acima da barra de navegação, no mobile.
+- Some sozinho depois de 4s, ou 7s quando tem ação. Com o mouse ou o foco em cima, o tempo pausa; quando os dois saem, ele some em 3s.
+- Se o foco está no toast quando ele some ou é substituído (por exemplo, "Desfazer" ou "×"), o foco volta ao elemento que estava focado antes de entrar no toast ou, sem ele, ao `<main>` (que tem `tabIndex={-1}`). Nunca fica no `body`.
+- Fica no canto inferior direito no desktop e ocupa a largura, acima da barra de navegação, no mobile. Fica abaixo da camada do modal, para não cobrir o formulário.
 - O container tem `role="status"` e `aria-live="polite"`. O botão "×" tem `aria-label="Fechar aviso"`.
 
 ## Estilo
