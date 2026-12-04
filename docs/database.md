@@ -61,6 +61,7 @@ Regras:
 
 - Nome no formato `V<n>__descricao.sql`, com o próximo número livre.
 - Uma migration já aplicada nunca é editada: o Flyway compara o checksum e a API deixa de subir. Para corrigir, crie uma migration nova.
+- O schema é só do Flyway: a API não cria nem valida tabelas pelo Hibernate (`spring.jpa.hibernate.ddl-auto` não é configurado, e o padrão do Spring Boot para o PostgreSQL é `none`). Uma divergência entre entidade e migration não impede a API de subir; aparece só na primeira consulta que usa a coluna. Ao mudar uma entidade, crie a migration correspondente.
 
 ## Operação no dia a dia
 

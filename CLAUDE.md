@@ -64,7 +64,9 @@ em `docs/adr/`, tudo no mesmo PR.
   fica em `infra/authentication/controller` (ADR 0007)
 - "Hoje"/"mês atual" sempre pelo bean `Clock` (`infra/time/TimeConfig`, `America/Sao_Paulo`), também usado
   pelo Bean Validation; dinheiro em centavos inteiros (`long`/`BIGINT`, `amountCents`). Ver ADR 0008
-- Lançamentos e saldo de abertura: `/transactions` e `/settings/cash` (ver `docs/api/transactions.md`)
+- Lançamentos e saldo de abertura: `/transactions` e `/settings/cash` (ver `docs/api/transactions.md`, inclusive as
+  limitações conhecidas). As queries nativas do resumo e as `Specifications` da lista não rodam em nenhum teste
+  automatizado (só mockadas): mudou SQL ou filtro, testar à mão contra o Postgres
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`

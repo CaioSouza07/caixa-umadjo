@@ -28,7 +28,7 @@ Comece pelo [índice da documentação](docs/README.md):
 
 - [Primeiros passos](docs/getting-started.md) e [Configuração](docs/configuration.md)
 - [Arquitetura](docs/architecture.md), [Front](docs/frontend.md) e [Decisões de arquitetura](docs/adr/README.md)
-- [API: autenticação](docs/api/auth.md) e [API: erros](docs/api/errors.md)
+- [API: autenticação](docs/api/auth.md), [API: lançamentos](docs/api/transactions.md) e [API: erros](docs/api/errors.md)
 - [Banco de dados](docs/database.md) e [Scripts](scripts/README.md)
 - [Testes e CI](docs/testing-and-ci.md) e [Contribuindo](docs/contributing.md)
 - [CHANGELOG](CHANGELOG.md)

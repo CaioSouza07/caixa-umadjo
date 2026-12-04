@@ -62,7 +62,7 @@ Só lançamentos `MANUAL` podem ser editados ou excluídos por `/transactions`. 
 | `amountCents` | Obrigatório e maior que zero | `Informe um valor maior que zero.` |
 | `amountCents` | No máximo `999999999` | `O valor máximo é R$ 9.999.999,99.` |
 
-A descrição é salva com `trim` e espaços internos colapsados (`"  Oferta   do culto "` vira `"Oferta do culto"`). O limite de 120 caracteres vale para esse valor. A coluna `description_search` guarda a mesma descrição em minúsculas e sem acentos, para a busca.
+A descrição é salva com `trim` e espaços internos colapsados (`"  Oferta   do culto "` vira `"Oferta do culto"`). O limite de 120 caracteres vale para esse valor. A coluna `description_search` guarda a mesma descrição em minúsculas e sem acentos, para a busca. Só espaço comum, tabulação e quebra de linha são colapsados no meio do texto (ver [Limitações conhecidas](#limitações-conhecidas)).
 
 Erros de validação respondem `400 Dados inválidos` com um item em `details` por campo. Com `{}`, vêm os quatro campos:
 
@@ -226,6 +226,17 @@ curl -s -X PUT http://localhost:8080/settings/cash \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"openingBalanceCents":35000}'
 ```
+
+## Limitações conhecidas
+
+Comportamentos do código atual, registrados no QA e no code review do #28. Nenhum afeta o uso normal pelo front.
+
+- **Página muito alta responde `500`.** Quando `page * size` passa de `2147483647` (o maior `int` do Java), o Spring Data não consegue montar o deslocamento da consulta e a resposta é `500 Erro interno no servidor`. Até esse limite, uma página além da última responde `200` com `items` vazio e o `totalItems` correto.
+- **Caractere nulo (`U+0000`) responde `500`.** O PostgreSQL não aceita esse caractere em texto, e a API não o recusa antes: vale para a `description` do `POST`/`PUT` e para o `q` da lista.
+- **Data fora do intervalo do PostgreSQL responde `500`.** O Jackson aceita anos negativos e com mais de 4 dígitos, e a validação só barra datas depois de hoje. Uma data anterior ao limite do tipo `DATE` do PostgreSQL (4713 a.C.) falha ao gravar. Não há limite inferior de data: datas antigas, mas válidas para o banco, são aceitas.
+- **Espaços Unicode na descrição não são tratados como espaço.** A normalização colapsa só espaço comum, tabulação e quebra de linha. Outros espaços no meio do texto, como o espaço não separável (NBSP, `U+00A0`, comum em texto colado) ou o `U+2003`, são salvos como estão, na `description` e na `description_search`, e uma busca digitada com espaço comum não encontra esse trecho. Nas pontas, o `trim` remove a maioria dos espaços Unicode, mas não o NBSP (`U+00A0`, `U+2007`, `U+202F`): uma descrição só com esses caracteres passa na validação e é salva em branco.
+- **Número em formato de texto é aceito nos campos numéricos.** O Jackson converte texto em número quando o conteúdo é um inteiro: `"amountCents": "35000"` é aceito como `35000`, e o mesmo vale para `openingBalanceCents`. Texto que não é inteiro (`"10.5"`, `"350,00"`) continua recusado com `400 Corpo da requisição inválido`. Pelo mesmo motivo, `date` informada como número é lida como dias desde 1970-01-01.
+- **O resumo não é um retrato único do banco.** `GET /transactions/summary` faz leituras separadas (saldo de abertura, saldo antes do período, saldo total e somas por mês e por dia) numa transação somente leitura, com o isolamento padrão do PostgreSQL (`READ COMMITTED`). Um lançamento gravado no meio dessas leituras pode fazer `currentBalanceCents` e `period` refletirem estados diferentes na mesma resposta; a consulta seguinte já sai consistente.
 
 ## Veja também
 

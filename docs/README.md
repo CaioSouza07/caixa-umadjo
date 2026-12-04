@@ -7,7 +7,7 @@
 | Documento | Conteúdo |
 |---|---|
 | [Primeiros passos](getting-started.md) | Pré-requisitos, `.env`, rodar em desenvolvimento ou tudo no Docker, criar o admin |
-| [Configuração](configuration.md) | Todas as variáveis de ambiente, o que muda no modo Docker, portas e CORS |
+| [Configuração](configuration.md) | Todas as variáveis de ambiente, o que muda no modo Docker, fuso horário, portas e CORS |
 | [Scripts](../scripts/README.md) | Cada script de `scripts/` em detalhe e problemas comuns |
 
 ## Referência
@@ -17,7 +17,7 @@
 | [Arquitetura](architecture.md) | Visão do monorepo, camadas da API (inclusive onde ficam os controllers), fluxo de autenticação e organização do front |
 | [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, área logada (layout, dashboard, modal, toast e limitações conhecidas), dados mockados (o dashboard ainda não usa a API), cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
 | [API: autenticação](api/auth.md) | `POST /auth/login`, `POST /auth/register`, JWT e roles |
-| [API: lançamentos](api/transactions.md) | CRUD de `/transactions`, lista com período, tipo e busca, resumo por período (`/transactions/summary`) e saldo de abertura (`/settings/cash`) |
+| [API: lançamentos](api/transactions.md) | CRUD de `/transactions`, lista com período, tipo e busca, resumo por período (`/transactions/summary`), saldo de abertura (`/settings/cash`) e limitações conhecidas |
 | [API: erros](api/errors.md) | Formato padrão das respostas de erro, tabela de status e mensagens de validação |
 | [Banco de dados](database.md) | Tabelas `users`, `transactions` e `cash_settings`, migrations do Flyway e scripts do banco |
 
