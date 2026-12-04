@@ -14,9 +14,14 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.umadjo.api.infra.exception.dto.ErrorResponse;
 import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
+import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
+import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.UserAlreadyExistsException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +36,35 @@ public class GlobalExceptionHandler {
                 .map(error -> new FieldErrorResponse(error.getField(), error.getDefaultMessage()))
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "Dados inválidos", details);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException ex) {
+        List<FieldErrorResponse> details = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> new FieldErrorResponse(result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
+                .toList();
+        return build(HttpStatus.BAD_REQUEST, "Dados inválidos", details);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Dados inválidos", List.of(new FieldErrorResponse(ex.getName(), "Valor inválido.")));
+    }
+
+    @ExceptionHandler(InvalidPeriodException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPeriod(InvalidPeriodException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(TransactionNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTransactionNotFound(TransactionNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(TransactionNotEditableException.class)
+    public ResponseEntity<ErrorResponse> handleTransactionNotEditable(TransactionNotEditableException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

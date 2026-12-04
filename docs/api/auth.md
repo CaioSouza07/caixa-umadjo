@@ -104,14 +104,15 @@ Não há refresh token nem logout no servidor: o token vale até expirar. Para c
 
 | Role | Permissões |
 |---|---|
-| `ADMIN` | Tudo o que `COMMON` pode, mais cadastrar usuários |
-| `COMMON` | Rotas autenticadas em geral |
+| `ADMIN` | Tudo o que `COMMON` pode, mais cadastrar usuários e alterar o saldo de abertura (`PUT /settings/cash`) |
+| `COMMON` | Rotas autenticadas em geral, inclusive criar, editar e excluir lançamentos ([API: lançamentos](transactions.md)) |
 
 No Spring Security, `ADMIN` recebe as authorities `ROLE_ADMIN` e `ROLE_COMMON`, e `COMMON` recebe só `ROLE_COMMON`. As roles são lidas do banco a cada requisição (ver [Arquitetura](../architecture.md#autenticação)).
 
 ## Veja também
 
 - [API: erros](errors.md)
+- [API: lançamentos](transactions.md)
 - [Arquitetura](../architecture.md)
 - [Banco de dados](../database.md)
 - [Índice da documentação](../README.md)

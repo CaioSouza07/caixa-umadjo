@@ -14,11 +14,12 @@
 
 | Documento | Conteúdo |
 |---|---|
-| [Arquitetura](architecture.md) | Visão do monorepo, camadas da API, fluxo de autenticação e organização do front |
+| [Arquitetura](architecture.md) | Visão do monorepo, camadas da API (inclusive onde ficam os controllers), fluxo de autenticação e organização do front |
 | [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, área logada (layout, dashboard, modal, toast e limitações conhecidas), dados mockados (o dashboard ainda não usa a API), cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
 | [API: autenticação](api/auth.md) | `POST /auth/login`, `POST /auth/register`, JWT e roles |
-| [API: erros](api/errors.md) | Formato padrão das respostas de erro e tabela de status |
-| [Banco de dados](database.md) | Tabela `users`, migrations do Flyway e scripts do banco |
+| [API: lançamentos](api/transactions.md) | CRUD de `/transactions`, lista com período, tipo e busca, resumo por período (`/transactions/summary`) e saldo de abertura (`/settings/cash`) |
+| [API: erros](api/errors.md) | Formato padrão das respostas de erro, tabela de status e mensagens de validação |
+| [Banco de dados](database.md) | Tabelas `users`, `transactions` e `cash_settings`, migrations do Flyway e scripts do banco |
 
 ## Processo
 

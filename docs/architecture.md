@@ -19,7 +19,7 @@ flowchart LR
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
 ```
 
-Hoje a API implementa cadastro de usuários, login e controle de acesso por role. O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". Lançamentos e fiados ainda não existem na API: no front, eles são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
+Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". O front ainda não usa a API de lançamentos, e fiados (cantina) ainda não existem na API: no front, os dois são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
 
 ## API
 
@@ -27,6 +27,20 @@ Pacote base `com.umadjo.api`, organizado em domínio e infraestrutura:
 
 ```
 domain/
+  settings/
+    controller/   CashSettingsController (/settings/cash)
+    dto/          CashSettingsResponse, UpdateCashSettingsRequest
+    entity/       entidade JPA CashSettings (linha única)
+    mapper/       conversão entidade -> DTO
+    repository/   Spring Data JPA
+    service/      leitura e atualização do saldo de abertura
+  transaction/
+    controller/   TransactionController (/transactions)
+    dto/          TransactionRequest, TransactionResponse, TransactionPageResponse, TransactionSummaryResponse
+    entity/       entidade JPA Transaction e enums TransactionType e TransactionOrigin
+    mapper/       conversão DTO <-> entidade e normalização da descrição (DescriptionNormalizer)
+    repository/   Spring Data JPA, filtros (TransactionSpecifications) e somas agregadas no banco
+    service/      regras de negócio, período (MonthRange), busca (SearchQuery) e montagem do resumo
   user/
     dto/          records de entrada e saída (CreateUserRequest, LoginUserRequest, UserResponse)
     entity/       entidade JPA User e enum UserRole
@@ -42,12 +56,14 @@ infra/
   exception/
     GlobalExceptionHandler, dto/ (ErrorResponse, FieldErrorResponse)
     exceptions/   exceções customizadas
+  time/           TimeConfig: bean Clock em America/Sao_Paulo, usado também pelo Bean Validation
   validation/     validações customizadas (MaxBytes)
 ```
 
-- `domain/<entidade>/` reúne tudo de uma entidade de negócio: `dto`, `entity`, `mapper`, `repository`, `service`.
-- `infra/` guarda as preocupações transversais: autenticação, tratamento de erros e validação.
-- O único controller atual, `AuthController`, fica em `infra/authentication/controller`, porque login e cadastro fazem parte do fluxo de autenticação.
+- `domain/<entidade>/` reúne tudo de uma entidade de negócio: `controller`, `dto`, `entity`, `mapper`, `repository`, `service`.
+- **Controllers de domínio ficam em `domain/<entidade>/controller`** (`TransactionController`, `CashSettingsController`). A exceção é o `AuthController`, que continua em `infra/authentication/controller`, porque login e cadastro fazem parte do fluxo de autenticação ([ADR 0007](adr/0007-controllers-no-dominio.md)).
+- `infra/` guarda as preocupações transversais: autenticação, tratamento de erros, validação e o relógio da aplicação.
+- "Hoje" e "mês atual" vêm do bean `Clock` (`infra/time/TimeConfig`, fuso `America/Sao_Paulo`). Services recebem o `Clock` por injeção e o Bean Validation usa o mesmo relógio (`@PastOrPresent`), o que permite testar com data fixa. Valores em dinheiro são centavos inteiros (`long`/`BIGINT`) ([ADR 0008](adr/0008-centavos-e-fuso-de-sao-paulo.md)).
 - Exceções customizadas ficam em `infra/exception/exceptions` e são convertidas em resposta HTTP pelo `GlobalExceptionHandler` ([API: erros](api/errors.md)).
 - Migrations do Flyway ficam em `src/main/resources/db/migration` ([Banco de dados](database.md)).
 
@@ -81,7 +97,7 @@ O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tail
 
 O login chama `POST /auth/login` e guarda o token e o usuário no `localStorage`. As chamadas seguintes enviam o token no cabeçalho `Authorization`. `/login` só abre para quem está deslogado, e `/` e as demais rotas da área logada exigem login. O endereço da API vem de `VITE_API_URL`, fixado no build.
 
-Hoje o login é a única chamada do front à API. O dashboard (`features/dashboard`) lê lançamentos e fiados de providers (`TransactionsProvider` e `useFiados`) que geram dados mock em memória; os cálculos ficam em funções puras em `utils/`, e os componentes só recebem valores prontos. Quando existirem os endpoints, a troca acontece só nessa camada de dados ([Front: dados mockados](frontend.md#dados-mockados)).
+Hoje o login é a única chamada do front à API. O dashboard (`features/dashboard`) lê lançamentos e fiados de providers (`TransactionsProvider` e `useFiados`) que geram dados mock em memória; os cálculos ficam em funções puras em `utils/`, e os componentes só recebem valores prontos. Os endpoints de lançamentos já existem na API (#28); a integração troca só essa camada de dados ([Front: dados mockados](frontend.md#dados-mockados)).
 
 No Docker, ele é compilado com Node 24 e servido por nginx, com fallback de rotas para o `index.html` (`apps/web/nginx.conf`). Detalhes em [Front](frontend.md).
 
@@ -99,6 +115,7 @@ As imagens são multi-stage: a da API compila com Maven e roda só com o JRE 21,
 ## Veja também
 
 - [API: autenticação](api/auth.md)
+- [API: lançamentos](api/transactions.md)
 - [Front](frontend.md)
 - [Banco de dados](database.md)
 - [Configuração](configuration.md)

@@ -57,9 +57,14 @@ em `docs/adr/`, tudo no mesmo PR.
 - Precisa de um PostgreSQL rodando: usar o compose de `infra/` (ver Docker acima).
 
 ## Arquitetura da API
-- `domain/<entidade>/` → `dto`, `entity`, `mapper`, `repository`, `service`
-- `infra/` → preocupações transversais (`authentication`, `exception`, `validation`)
-- Controllers: o de autenticação (`AuthController`) fica em `infra/authentication/controller`
+- `domain/<entidade>/` → `controller`, `dto`, `entity`, `mapper`, `repository`, `service`
+  (hoje: `user`, `transaction` e `settings`)
+- `infra/` → preocupações transversais (`authentication`, `exception`, `time`, `validation`)
+- Controllers de domínio ficam em `domain/<entidade>/controller`; só o de autenticação (`AuthController`)
+  fica em `infra/authentication/controller` (ADR 0007)
+- "Hoje"/"mês atual" sempre pelo bean `Clock` (`infra/time/TimeConfig`, `America/Sao_Paulo`), também usado
+  pelo Bean Validation; dinheiro em centavos inteiros (`long`/`BIGINT`, `amountCents`). Ver ADR 0008
+- Lançamentos e saldo de abertura: `/transactions` e `/settings/cash` (ver `docs/api/transactions.md`)
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
@@ -70,8 +75,9 @@ em `docs/adr/`, tudo no mesmo PR.
 - `src/layouts/AppLayout.jsx` → layout da área logada (header, menu do usuário, navegação lateral no desktop e
   inferior abaixo de 900px) e providers da área logada (toast, lançamentos e modal "Novo lançamento")
 - `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
-- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória, sem API
-  e sem persistência (recarregar volta aos mocks). Meses gerados a partir da data atual; o mês atual usa dias fixos
+- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória, sem
+  chamada à API e sem persistência (recarregar volta aos mocks). A API de lançamentos já existe, mas o front
+  ainda não a usa; a de cantina ainda não existe. Meses gerados a partir da data atual; o mês atual usa dias fixos
   (2, 4, 7, 10, 13, 17 e 20), então o mock pode ter data futura, mas o formulário recusa. Valores em centavos
   inteiros; cálculos em `utils/` (funções puras). Ver ADR 0006
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal` e `toast/`);

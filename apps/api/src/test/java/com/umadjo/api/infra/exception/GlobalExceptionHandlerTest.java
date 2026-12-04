@@ -25,12 +25,16 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.umadjo.api.domain.user.dto.CreateUserRequest;
 import com.umadjo.api.infra.authentication.controller.AuthController;
 import com.umadjo.api.infra.exception.dto.ErrorResponse;
 import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
+import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
+import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.UserAlreadyExistsException;
 
 class GlobalExceptionHandlerTest {
@@ -144,5 +148,46 @@ class GlobalExceptionHandlerTest {
 
         assertError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor");
         assertThat(response.getBody().details()).isEqualTo(List.of());
+    }
+
+    @Test
+    @DisplayName("lançamento inexistente: 404 com a mensagem da exceção")
+    void transactionNotFound() {
+        var ex = new TransactionNotFoundException("Lançamento não encontrado");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleTransactionNotFound");
+        assertError(handler.handleTransactionNotFound(ex), HttpStatus.NOT_FOUND, "Lançamento não encontrado");
+    }
+
+    @Test
+    @DisplayName("lançamento não editável: 409 com a mensagem da exceção")
+    void transactionNotEditable() {
+        var ex = new TransactionNotEditableException("Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleTransactionNotEditable");
+        assertError(handler.handleTransactionNotEditable(ex), HttpStatus.CONFLICT,
+                "Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.");
+    }
+
+    @Test
+    @DisplayName("período inválido: 400 com a mensagem da exceção e details vazio")
+    void invalidPeriod() {
+        var ex = new InvalidPeriodException("O período pode ter no máximo 36 meses.");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleInvalidPeriod");
+        var response = handler.handleInvalidPeriod(ex);
+        assertError(response, HttpStatus.BAD_REQUEST, "O período pode ter no máximo 36 meses.");
+        assertThat(response.getBody().details()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("parâmetro com tipo inválido: 400 com details no parâmetro, e não 500")
+    void typeMismatch() {
+        var ex = new MethodArgumentTypeMismatchException("FOO", Integer.class, "page", null, null);
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleTypeMismatch");
+        var response = handler.handleTypeMismatch(ex);
+        assertError(response, HttpStatus.BAD_REQUEST, "Dados inválidos");
+        assertThat(response.getBody().details()).containsExactly(new FieldErrorResponse("page", "Valor inválido."));
     }
 }

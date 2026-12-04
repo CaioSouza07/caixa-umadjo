@@ -25,18 +25,46 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | Status | `message` | Quando |
 |---|---|---|
 | `400` | `Dados inválidos` | Falha de validação do corpo; `details` lista os campos |
-| `400` | `Corpo da requisição inválido` | Corpo ausente ou JSON que não pode ser lido |
+| `400` | `Dados inválidos` | Parâmetro de query ou de path com valor que não pode ser convertido (`type=FOO`, `page=abc`, id que não é UUID): `details` traz o parâmetro com `Valor inválido.` |
+| `400` | `Dados inválidos` | `page` ou `size` fora do limite em `GET /transactions`; `details` traz o parâmetro e a regra |
+| `400` | `Corpo da requisição inválido` | Corpo ausente, JSON que não pode ser lido, data em formato inválido ou número fracionado em campo de centavos |
+| `400` | `Período inválido. Use o formato AAAA-MM.` | `from`/`to` fora do formato `AAAA-MM`, ou mês ausente (só um dos dois na lista; qualquer um no resumo) |
+| `400` | `O mês inicial precisa vir antes do mês final.` | `from` depois de `to` |
+| `400` | `O período não pode passar do mês atual.` | `to` depois do mês atual (fuso de São Paulo) |
+| `400` | `O período pode ter no máximo 36 meses.` | Período com mais de 36 meses |
 | `400` | `Requisição inválida` | Outros erros de cliente sem mensagem própria |
 | `401` | `E-mail ou senha inválidos` | Login com e-mail inexistente, senha errada ou usuário inativo |
 | `401` | `Token inválido, expirado ou ausente` | Rota protegida sem token válido |
 | `401` | `Autenticação necessária` | Outras falhas de autenticação |
 | `403` | `Você não tem permissão para realizar esta ação` | Autenticado, mas sem a role exigida |
+| `404` | `Lançamento não encontrado` | `GET`, `PUT` ou `DELETE` de `/transactions/{id}` inexistente |
 | `404` | `Recurso não encontrado` | Rota inexistente, com usuário autenticado (sem token, rotas desconhecidas respondem `401`) |
 | `405` | `Método HTTP não suportado para este recurso` | Ex.: `GET /auth/login` |
 | `406` | `Formato de resposta não suportado` | `Accept` incompatível |
 | `409` | `E-mail informado já cadastrado` | Cadastro com e-mail repetido |
+| `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` |
 | `415` | `Content-Type não suportado` | Corpo sem `Content-Type: application/json` |
 | `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API |
+
+Os erros de período vêm com `details` vazio.
+
+## Mensagens de validação por campo
+
+Aparecem em `details`, sempre com `message: "Dados inválidos"` e status `400`.
+
+| Endpoint | Campo | Mensagens |
+|---|---|---|
+| `POST`/`PUT /transactions` | `date` | `Informe a data do lançamento.` · `A data não pode ser no futuro.` |
+| `POST`/`PUT /transactions` | `description` | `Informe a descrição do lançamento.` · `A descrição pode ter no máximo 120 caracteres.` |
+| `POST`/`PUT /transactions` | `type` | `Tipo deve ser IN ou OUT.` |
+| `POST`/`PUT /transactions` | `amountCents` | `Informe um valor maior que zero.` · `O valor máximo é R$ 9.999.999,99.` |
+| `GET /transactions` | `page` | `A página deve ser maior ou igual a 0.` · `Valor inválido.` |
+| `GET /transactions` | `size` | `O tamanho da página deve ficar entre 1 e 200.` · `Valor inválido.` |
+| `GET /transactions` | `type` | `Valor inválido.` |
+| `/transactions/{id}` | `id` | `Valor inválido.` |
+| `PUT /settings/cash` | `openingBalanceCents` | `Informe o saldo de abertura.` · `O saldo de abertura deve ficar entre -R$ 9.999.999,99 e R$ 9.999.999,99.` |
+
+As regras de cada campo estão em [API: lançamentos](transactions.md); as do cadastro de usuário, em [API: autenticação](auth.md#post-authregister).
 
 Os `401` e `403` barrados antes de chegar no controller são escritos pelo `SecurityErrorHandler`; os demais, pelo `GlobalExceptionHandler`. Os dois ficam em `infra/` (ver [Arquitetura](../architecture.md#api)).
 
@@ -49,5 +77,6 @@ Os `401` e `403` barrados antes de chegar no controller são escritos pelo `Secu
 ## Veja também
 
 - [API: autenticação](auth.md)
+- [API: lançamentos](transactions.md)
 - [Arquitetura](../architecture.md)
 - [Índice da documentação](../README.md)

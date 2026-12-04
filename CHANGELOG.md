@@ -8,6 +8,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- API de lançamentos: `POST`, `GET`, `PUT` e `DELETE` de `/transactions` (qualquer usuário logado; só lançamentos `MANUAL` podem ser editados ou excluídos, os de `origin` `CANTINA`/`FIADO` respondem `409`), lista paginada com filtro de período, tipo e busca sem acento e por valor em formato brasileiro, e `GET /transactions/summary` com saldo atual, período, saldo mês a mês (inclusive meses vazios) e semanas, somados no banco. Valores em centavos inteiros e datas no fuso `America/Sao_Paulo` por um bean `Clock` (ADR 0008). (#28)
+- Saldo de abertura do caixa: `GET /settings/cash` para qualquer usuário logado e `PUT /settings/cash` só para `ADMIN`. (#28)
+- Migration `V3`: tabelas `transactions` e `cash_settings` (linha única já inserida). (#28)
+- Erros novos no formato `{ message, details, code }`: período inválido (`400`), `Lançamento não encontrado` (`404`), lançamento da Cantina não editável (`409`) e `400 Dados inválidos` com `details` para parâmetro de query/path inválido e `page`/`size` fora do limite. (#28)
+- Documentação da API de lançamentos em `docs/api/transactions.md`, mensagens novas em `docs/api/errors.md`, tabelas novas em `docs/database.md` e ADRs 0007 (controllers no domínio) e 0008 (centavos e fuso de São Paulo). (#28)
 - Área logada do front com dados mockados: `AppLayout` (header com menu do usuário e botão "Sair", navegação lateral no desktop e inferior no mobile), dashboard em `/` (saldo, indicadores do mês, gráfico semanal, fiados da cantina, fechamento e últimos lançamentos), modal "Novo lançamento" com validação e toast com "Desfazer", e páginas "Em construção" para Extrato, Tabelas, Cantina, Relatório, Minha conta e Configurações. Lançamentos e fiados são mock em memória, sem chamada à API nem persistência (recarregar volta aos mocks); os do mês atual ficam em dias fixos e podem ter data futura. O modal recusa data depois de hoje e o comprovante não usa `capture`, para o celular oferecer câmera, fotos e arquivos. A `HomePage` provisória foi removida. (#12)
 - Componentes de UI `Modal`, `SegmentedControl`, `FileField`, `Avatar` e toast (`ToastProvider` + `useToast`), utilitários `lib/format.js` e `lib/date.js`, e tokens novos no `@theme` (cores do dashboard, `radius-panel`, sombras, breakpoint `desktop` de 900px e animação do toast). (#12)
 - Proteção da `main` no GitHub: o merge exige os 4 jobs da CI (API, Web, Scripts e Smoke test), sem review obrigatório e sem valer para administradores. Configurada depois do merge do #9.
@@ -37,6 +42,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- Controllers de domínio passam a ficar em `domain/<entidade>/controller`; o `AuthController` continua em `infra/authentication/controller` (ADR 0007). Convenção registrada em `CLAUDE.md`, `docs/architecture.md` e `docs/contributing.md`. (#28)
+- O Jackson recusa número fracionado em campo inteiro (`spring.jackson.deserialization.accept-float-as-int: false`): `amountCents: 10.5` responde `400` em vez de virar `10`. (#28)
+- README, `docs/architecture.md`, `docs/frontend.md` e `docs/getting-started.md` passam a dizer que a API de lançamentos existe, mas o front ainda não a usa. (#28)
+
 - Documentação atualizada depois do #12: dados do dashboard explicitados como mock e não persistidos em `README.md`, `docs/architecture.md`, `docs/getting-started.md` e `CLAUDE.md`; em `docs/frontend.md`, descrição dos mocks (dias fixos do mês atual, fiado pago, ids), comprovante sem `capture`, `Tab` fechando o menu do usuário, overlay do modal e limitações conhecidas da área logada; ADR 0006 (dados mock no front até existir a API). (#13)
 - Documentação atualizada depois do #9: `./mvnw` como alternativa ao `mvn` nos comandos, limite da senha em bytes com a mensagem exata em `docs/api/auth.md`, link da licença no índice de `docs/` e proteção da `main` em `docs/contributing.md`. (#10)
 - Em caso de falha, o `scripts/up.sh` sugere `./scripts/logs.sh api` em vez de `docker logs caixa-umadjo-api`; comentário do `infra/docker-compose.yml` explica o uso sozinho e combinado com o `docker-compose.app.yml`. (#9)
@@ -45,6 +54,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Fixed
 
+- Parâmetro de query ou de path com tipo inválido (ex.: enum desconhecido) cairia no handler genérico e responderia `500`; agora responde `400 Dados inválidos` com `details`. (#28)
 - Mensagem de senha longa no cadastro falava em 72 caracteres, mas o limite é em bytes; agora diz "máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)". (#9)
 - Cadastros simultâneos com o mesmo e-mail retornam `409` em vez de `500`. (#1)
 

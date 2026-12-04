@@ -17,6 +17,36 @@ PostgreSQL 17, com o schema versionado pelo Flyway.
 
 A entidade JPA correspondente é `domain/user/entity/User.java`.
 
+### `transactions`
+
+Lançamentos do caixa ([API: lançamentos](api/transactions.md)). Valores em centavos inteiros ([ADR 0008](adr/0008-centavos-e-fuso-de-sao-paulo.md)).
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `date` | `DATE` | `NOT NULL`. Data do lançamento; a API recusa data depois de hoje (fuso de São Paulo) |
+| `description` | `VARCHAR(120)` | `NOT NULL`. Salva com `trim` e espaços internos colapsados |
+| `description_search` | `VARCHAR(120)` | `NOT NULL`. A descrição em minúsculas, sem acentos e com espaços colapsados, usada pela busca |
+| `type` | `VARCHAR(10)` | `NOT NULL`. Constraint `transactions_type_check`: `IN`, `OUT` ou `CANTINA` |
+| `origin` | `VARCHAR(10)` | `NOT NULL`, padrão `MANUAL`. Constraint `transactions_origin_check`: `MANUAL`, `CANTINA` ou `FIADO`. Só `MANUAL` pode ser editado ou excluído por `/transactions` |
+| `amount_cents` | `BIGINT` | `NOT NULL`. Constraint `transactions_amount_cents_check`: `> 0` |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`. Atualizado pela API a cada `PUT` |
+
+Índice `transactions_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A exclusão é física, sem soft delete, e o lançamento não guarda quem o criou. Entidade: `domain/transaction/entity/Transaction.java`.
+
+### `cash_settings`
+
+Configuração do caixa, com uma linha só.
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `SMALLINT` | Chave primária. Constraint `cash_settings_single_row_check`: `id = 1` |
+| `opening_balance_cents` | `BIGINT` | `NOT NULL`, padrão `0`. Saldo de abertura em centavos; aceita negativo |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, padrão `now()`. Atualizado pela API a cada `PUT /settings/cash` |
+
+A migration `V3` já insere a linha `id = 1`; a API só lê e atualiza essa linha. Entidade: `domain/settings/entity/CashSettings.java`.
+
 ## Migrations
 
 Ficam em `apps/api/src/main/resources/db/migration` e são aplicadas pelo Flyway sempre que a API sobe.
@@ -25,6 +55,7 @@ Ficam em `apps/api/src/main/resources/db/migration` e são aplicadas pelo Flyway
 |---|---|---|
 | V1 | `V1__create-table-users.sql` | Cria a tabela `users` |
 | V2 | `V2__add-role-to-users.sql` | Adiciona a coluna `role` e a constraint `users_role_check` |
+| V3 | `V3__create-transactions-and-cash-settings.sql` | Cria `transactions` (com checks e o índice da lista) e `cash_settings`, já com a linha `id = 1` |
 
 Regras:
 
@@ -42,13 +73,15 @@ Os scripts de `scripts/` cobrem o ciclo do banco do Docker. Detalhes de cada um 
 | Apagar tudo e recomeçar | `./scripts/db-purge.sh -y && ./scripts/db-up.sh` |
 | Abrir o `psql` | `./scripts/db-psql.sh` |
 | Rodar uma consulta | `./scripts/db-psql.sh -c "select email, role, active from users"` |
+| Ver os últimos lançamentos | `./scripts/db-psql.sh -c "select date, type, origin, amount_cents, description from transactions order by date desc, created_at desc limit 10"` |
 | Criar ou recuperar o admin | `./scripts/db-create-admin.sh <senha>` |
 
-Os dados ficam no volume Docker `postgres-data`. Depois de um `db-purge.sh` não existe nenhum usuário: suba a API para o Flyway recriar as tabelas e crie o admin de novo.
+Os dados ficam no volume Docker `postgres-data`. Depois de um `db-purge.sh` não existe nenhum usuário nem lançamento, e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo.
 
 ## Veja também
 
 - [Primeiros passos](getting-started.md)
 - [Configuração](configuration.md)
 - [API: autenticação](api/auth.md)
+- [API: lançamentos](api/transactions.md)
 - [Índice da documentação](README.md)
