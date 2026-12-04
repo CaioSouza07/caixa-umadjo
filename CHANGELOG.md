@@ -45,7 +45,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 - Controllers de domínio passam a ficar em `domain/<entidade>/controller`; o `AuthController` continua em `infra/authentication/controller` (ADR 0007). Convenção registrada em `CLAUDE.md`, `docs/architecture.md` e `docs/contributing.md`. (#28)
 - O Jackson recusa número fracionado em campo inteiro (`spring.jackson.deserialization.accept-float-as-int: false`): `amountCents: 10.5` responde `400` em vez de virar `10`. (#28)
 - README, `docs/architecture.md`, `docs/frontend.md` e `docs/getting-started.md` passam a dizer que a API de lançamentos existe, mas o front ainda não a usa. (#28)
-
+- Documentação atualizada depois do #28: limitações conhecidas da API de lançamentos em `docs/api/transactions.md` (`500` em página muito alta, com caractere nulo e com data fora do intervalo do PostgreSQL; espaços Unicode como o NBSP não colapsados nem recusados; número em texto aceito nos campos numéricos; resumo sem retrato único do banco), seção de fuso horário em `docs/configuration.md`, aviso de que as consultas do resumo e os filtros da lista não rodam em nenhum teste automatizado (o smoke test não as executa) em `docs/testing-and-ci.md`, schema sem validação pelo Hibernate em `docs/database.md`, link da API de lançamentos no `README.md`, e item duplicado removido do CHANGELOG (o `400` para parâmetro inválido entrou junto com a API, não como correção). (#PRNUM)
 - Documentação atualizada depois do #12: dados do dashboard explicitados como mock e não persistidos em `README.md`, `docs/architecture.md`, `docs/getting-started.md` e `CLAUDE.md`; em `docs/frontend.md`, descrição dos mocks (dias fixos do mês atual, fiado pago, ids), comprovante sem `capture`, `Tab` fechando o menu do usuário, overlay do modal e limitações conhecidas da área logada; ADR 0006 (dados mock no front até existir a API). (#13)
 - Documentação atualizada depois do #9: `./mvnw` como alternativa ao `mvn` nos comandos, limite da senha em bytes com a mensagem exata em `docs/api/auth.md`, link da licença no índice de `docs/` e proteção da `main` em `docs/contributing.md`. (#10)
 - Em caso de falha, o `scripts/up.sh` sugere `./scripts/logs.sh api` em vez de `docker logs caixa-umadjo-api`; comentário do `infra/docker-compose.yml` explica o uso sozinho e combinado com o `docker-compose.app.yml`. (#9)
@@ -54,7 +54,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Fixed
 
-- Parâmetro de query ou de path com tipo inválido (ex.: enum desconhecido) cairia no handler genérico e responderia `500`; agora responde `400 Dados inválidos` com `details`. (#28)
 - Mensagem de senha longa no cadastro falava em 72 caracteres, mas o limite é em bytes; agora diz "máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)". (#9)
 - Cadastros simultâneos com o mesmo e-mail retornam `409` em vez de `500`. (#1)
 

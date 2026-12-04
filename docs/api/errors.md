@@ -44,7 +44,7 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `409` | `E-mail informado já cadastrado` | Cadastro com e-mail repetido |
 | `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` |
 | `415` | `Content-Type não suportado` | Corpo sem `Content-Type: application/json` |
-| `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API |
+| `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API. Algumas entradas malformadas ainda caem aqui em vez de `400` ([limitações conhecidas](transactions.md#limitações-conhecidas)) |
 
 Os erros de período vêm com `details` vazio.
 

@@ -43,6 +43,14 @@ O `infra/docker-compose.app.yml` lê o mesmo `.env`, mas ajusta alguns valores p
 
 O container do Postgres roda com `TZ` e `PGTZ` em `America/Sao_Paulo`.
 
+## Fuso horário
+
+"Hoje" e "mês atual" vêm do bean `Clock` da API, fixo em `America/Sao_Paulo` (`infra/time/TimeConfig`, [ADR 0008](adr/0008-centavos-e-fuso-de-sao-paulo.md)). Ele decide se uma data de lançamento está no futuro, se um período passa do mês atual e qual é o mês atual do resumo.
+
+- O fuso é definido no código: não há variável de ambiente para ele, e ele não depende do fuso da JVM nem da máquina. Rodando localmente ou no Docker, a virada do dia acontece à meia-noite de São Paulo.
+- A data do lançamento é `DATE`, sem fuso. `createdAt` e `updatedAt` são instantes (`TIMESTAMPTZ`) e a API os devolve em UTC (`...Z`).
+- Testes usam um `Clock` fixo em vez do relógio do sistema ([Testes e CI](testing-and-ci.md#api)).
+
 ## VITE_API_URL
 
 Endereço da API usado pelo front, lido em `apps/web/src/config/env.js`. Sem valor, o front usa `http://localhost:8080`, sem aviso.

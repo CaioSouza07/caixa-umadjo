@@ -11,7 +11,7 @@ cd apps/web && npm run build
 
 ### API
 
-Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais `@WebMvcTest` para os controllers e as regras de acesso. Nenhum usa banco real: as consultas agregadas do resumo só rodam contra o Postgres de verdade (no smoke test, que aplica as migrations, ou num teste manual). Testes que dependem de "hoje" usam um `Clock` fixo em `America/Sao_Paulo` (no `@WebMvcTest`, via `@TestBean`).
+Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais `@WebMvcTest` para os controllers e as regras de acesso. Nenhum usa banco real. Por isso as consultas nativas do resumo (`sumBalance`, `sumBalanceBefore`, `sumByMonth`, `sumByDay`) e os filtros da lista (`TransactionSpecifications`, com o `LIKE` escapado e o `OR` por valor) aparecem só mockados nos testes: um erro de SQL ou de nome de propriedade nelas só aparece em execução, num teste manual contra o Postgres. O smoke test aplica as migrations, mas não chama esses endpoints. Testes que dependem de "hoje" usam um `Clock` fixo em `America/Sao_Paulo` (no `@WebMvcTest`, via `@TestBean`).
 
 | Área | Classe de teste | O que cobre |
 |---|---|---|
