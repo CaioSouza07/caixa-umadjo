@@ -1,3 +1,4 @@
+import Skeleton from '../../../components/ui/Skeleton.jsx'
 import { formatBRL } from '../../../lib/format.js'
 import TransactionIcon from '../../transactions/components/TransactionIcon.jsx'
 
@@ -9,7 +10,7 @@ function StatCard({ type, label, valueCents, note, className = '' }) {
         <span className="text-[13px] font-medium">{label}</span>
       </div>
       <span className="text-[clamp(18px,5.2vw,24px)] leading-[1.25] font-medium tracking-tight whitespace-nowrap tabular-nums desktop:text-2xl desktop:leading-[30px]">
-        {formatBRL(valueCents)}
+        {valueCents == null ? <Skeleton className="w-28" /> : formatBRL(valueCents)}
       </span>
       <span className="text-xs text-ink-muted">{note}</span>
     </div>
@@ -23,14 +24,14 @@ export default function StatCards({ monthName, totals }) {
         <StatCard
           type="IN"
           label="Entradas"
-          valueCents={totals.inCents}
+          valueCents={totals?.inCents}
           note={`${monthName}, inclui cantina`}
         />
-        <StatCard type="OUT" label="Saídas" valueCents={totals.outCents} note={monthName} />
+        <StatCard type="OUT" label="Saídas" valueCents={totals?.outCents} note={monthName} />
         <StatCard
           type="CANTINA"
           label="Cantina"
-          valueCents={totals.cantinaCents}
+          valueCents={totals?.cantinaCents}
           note="Vendas lançadas no mês"
           className="col-span-2 desktop:@min-[600px]:col-span-1"
         />

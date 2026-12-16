@@ -1,11 +1,10 @@
 import { Controller } from 'react-hook-form'
+import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
-import FileField from '../../../components/ui/FileField.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import SegmentedControl from '../../../components/ui/SegmentedControl.jsx'
 import TextField from '../../../components/ui/TextField.jsx'
 import { useTransactionForm } from '../hooks/useTransactionForm.js'
-import { RECEIPT_TYPES } from '../schemas/transactionSchema.js'
 
 const FORM_ID = 'new-transaction-form'
 
@@ -30,10 +29,14 @@ const TYPE_OPTIONS = [
   },
 ]
 
+function submitLabel(type, submitting) {
+  if (submitting) return 'Salvando…'
+  return type === 'OUT' ? 'Registrar saída' : 'Registrar entrada'
+}
+
 export default function NewTransactionModal({ onClose }) {
-  const { register, control, type, today, errors, onSubmit } = useTransactionForm({
-    onSaved: onClose,
-  })
+  const { field, control, type, today, errors, formError, clearFormError, submitting, onSubmit } =
+    useTransactionForm({ onSaved: onClose })
 
   return (
     <Modal
@@ -44,23 +47,27 @@ export default function NewTransactionModal({ onClose }) {
           <Button variant="secondary" size="lg" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" form={FORM_ID} size="lg">
-            {type === 'OUT' ? 'Registrar saída' : 'Registrar entrada'}
+          <Button type="submit" form={FORM_ID} size="lg" loading={submitting}>
+            {submitLabel(type, submitting)}
           </Button>
         </div>
       }
     >
       <form id={FORM_ID} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <Alert>{formError}</Alert>
         <Controller
           name="type"
           control={control}
-          render={({ field }) => (
+          render={({ field: typeField }) => (
             <SegmentedControl
               label="Tipo de lançamento"
               options={TYPE_OPTIONS}
-              value={field.value}
-              onChange={field.onChange}
-              ref={field.ref}
+              value={typeField.value}
+              onChange={(value) => {
+                clearFormError()
+                typeField.onChange(value)
+              }}
+              ref={typeField.ref}
             />
           )}
         />
@@ -73,39 +80,21 @@ export default function NewTransactionModal({ onClose }) {
           data-autofocus
           inputClassName="text-right tabular-nums"
           error={errors.amount?.message}
-          {...register('amount')}
+          {...field('amount')}
         />
         <TextField
           label="Descrição"
           autoComplete="off"
           placeholder="Ex.: Oferta do culto de jovens"
           error={errors.description?.message}
-          {...register('description')}
+          {...field('description')}
         />
         <TextField
           label="Data"
           type="date"
           max={today}
           error={errors.date?.message}
-          {...register('date')}
-        />
-        <Controller
-          name="receipt"
-          control={control}
-          render={({ field }) => (
-            <FileField
-              label="Comprovante"
-              accept={RECEIPT_TYPES.join(',')}
-              file={field.value}
-              onChange={field.onChange}
-              ref={field.ref}
-              error={errors.receipt?.message}
-            >
-              Tirar foto ou <strong className="text-ink">escolher arquivo</strong>
-              <br />
-              PDF, JPG ou PNG
-            </FileField>
-          )}
+          {...field('date')}
         />
       </form>
     </Modal>

@@ -1,3 +1,4 @@
+import Skeleton from '../../../components/ui/Skeleton.jsx'
 import { formatBRL, formatBRLCompact } from '../../../lib/format.js'
 import { barHeightPercent } from '../../transactions/utils/summary.js'
 import Panel from './Panel.jsx'
@@ -27,8 +28,34 @@ function Bar({ valueCents, maxCents, barClassName, labelClassName }) {
   )
 }
 
+const WEEK_LABELS = ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4']
+const PLACEHOLDER_HEIGHTS = [
+  [55, 30],
+  [70, 45],
+  [40, 60],
+  [25, 20],
+]
+
+function PlaceholderBars() {
+  return PLACEHOLDER_HEIGHTS.map(([inHeight, outHeight], index) => (
+    <div key={index} className="flex h-full items-end justify-center gap-1.5">
+      {[inHeight, outHeight].map((height, bar) => (
+        <Skeleton
+          key={bar}
+          className="w-7 rounded-t-[10px] rounded-b-sm"
+          style={{ height: `${height}%` }}
+        />
+      ))}
+    </div>
+  ))
+}
+
 export default function CashFlowChart({ weeks, periodLabel }) {
-  const maxCents = Math.max(0, ...weeks.flatMap((week) => [week.inCents, week.outCents]))
+  const loading = weeks == null
+  const maxCents = loading
+    ? 0
+    : Math.max(0, ...weeks.flatMap((week) => [week.inCents, week.outCents]))
+  const labels = loading ? WEEK_LABELS : weeks.map((week) => week.label)
 
   return (
     <Panel className="flex min-h-[170px] flex-col gap-2.5 px-5 py-4 desktop:min-h-55 desktop:flex-1">
@@ -47,11 +74,14 @@ export default function CashFlowChart({ weeks, periodLabel }) {
       </div>
       <div
         role="img"
-        aria-label={describe(weeks, periodLabel)}
+        aria-label={
+          loading ? `Fluxo do caixa de ${periodLabel}. Carregando.` : describe(weeks, periodLabel)
+        }
         className="flex flex-col gap-2.5 desktop:flex-1"
       >
         <div className="grid h-45 grid-cols-4 gap-3 border-b border-line desktop:h-auto desktop:min-h-27.5 desktop:flex-1">
-          {weeks.map((week) =>
+          {loading && <PlaceholderBars />}
+          {weeks?.map((week) =>
             week.hasMovement ? (
               <div key={week.week} className="flex h-full items-end justify-center gap-1.5">
                 <Bar
@@ -78,9 +108,9 @@ export default function CashFlowChart({ weeks, periodLabel }) {
           )}
         </div>
         <div className="grid grid-cols-4 gap-3">
-          {weeks.map((week) => (
-            <span key={week.week} className="text-center text-xs text-ink-muted">
-              {week.label}
+          {labels.map((label) => (
+            <span key={label} className="text-center text-xs text-ink-muted">
+              {label}
             </span>
           ))}
         </div>

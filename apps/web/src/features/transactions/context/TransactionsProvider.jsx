@@ -1,31 +1,30 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { createMockTransactions, INITIAL_BALANCE_CENTS } from '../mocks/transactions.js'
+import { useCallback, useMemo, useState } from 'react'
+import { createTransaction, deleteTransaction } from '../api/transactionsApi.js'
 import { TransactionsContext } from './TransactionsContext.js'
 
 export default function TransactionsProvider({ children }) {
-  const [transactions, setTransactions] = useState(createMockTransactions)
-  const sequence = useRef(0)
+  const [version, setVersion] = useState(0)
 
-  const addTransaction = useCallback((data) => {
-    sequence.current += 1
-    const id = `local-${sequence.current}`
-    setTransactions((current) => [...current, { ...data, id }])
-    return id
-  }, [])
+  const bump = useCallback(() => setVersion((current) => current + 1), [])
 
-  const removeTransaction = useCallback((id) => {
-    setTransactions((current) => current.filter((transaction) => transaction.id !== id))
-  }, [])
-
-  const value = useMemo(
-    () => ({
-      transactions,
-      initialBalanceCents: INITIAL_BALANCE_CENTS,
-      addTransaction,
-      removeTransaction,
-    }),
-    [transactions, addTransaction, removeTransaction],
+  const create = useCallback(
+    async (data) => {
+      const created = await createTransaction(data)
+      bump()
+      return created
+    },
+    [bump],
   )
+
+  const remove = useCallback(
+    async (id) => {
+      await deleteTransaction(id)
+      bump()
+    },
+    [bump],
+  )
+
+  const value = useMemo(() => ({ version, create, remove }), [version, create, remove])
 
   return <TransactionsContext value={value}>{children}</TransactionsContext>
 }
