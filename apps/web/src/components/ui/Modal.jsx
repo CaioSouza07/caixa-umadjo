@@ -13,15 +13,17 @@ function focusableIn(container) {
   )
 }
 
-export default function Modal({ title, onClose, footer, children }) {
+export default function Modal({ title, onClose, footer, dismissible = true, children }) {
   const titleId = useId()
   const dialogRef = useRef(null)
   const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
   const pointerDownOnOverlay = useRef(false)
 
   useEffect(() => {
     onCloseRef.current = onClose
-  }, [onClose])
+    dismissibleRef.current = dismissible
+  }, [onClose, dismissible])
 
   useEffect(() => {
     const previouslyFocused = document.activeElement
@@ -37,7 +39,7 @@ export default function Modal({ title, onClose, footer, children }) {
 
       if (event.key === 'Escape') {
         event.preventDefault()
-        onCloseRef.current()
+        if (dismissibleRef.current) onCloseRef.current()
         return
       }
       if (event.key !== 'Tab') return
@@ -81,7 +83,9 @@ export default function Modal({ title, onClose, footer, children }) {
         pointerDownOnOverlay.current = event.target === event.currentTarget
       }}
       onClick={(event) => {
-        if (pointerDownOnOverlay.current && event.target === event.currentTarget) onClose()
+        if (dismissible && pointerDownOnOverlay.current && event.target === event.currentTarget) {
+          onClose()
+        }
         pointerDownOnOverlay.current = false
       }}
     >
@@ -105,8 +109,9 @@ export default function Modal({ title, onClose, footer, children }) {
             <button
               type="button"
               onClick={onClose}
+              disabled={!dismissible}
               aria-label="Fechar"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink hover:opacity-85"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink hover:opacity-85 disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:opacity-100"
             >
               <X size={20} aria-hidden="true" />
             </button>

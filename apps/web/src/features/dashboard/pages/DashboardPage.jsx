@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import { currentMonth, monthKey } from '../../../lib/date.js'
@@ -18,7 +18,16 @@ export default function DashboardPage() {
   const { openNewTransaction } = useNewTransaction()
   const fiados = useFiados()
   const { year, month } = currentMonth()
-  const { data, loading, error, retry } = useDashboardData(monthKey(year, month))
+  const { data, loading, error, retrying, retry } = useDashboardData(monthKey(year, month))
+  const hadError = useRef(error)
+
+  useEffect(() => {
+    if (hadError.current && !error) {
+      const active = document.activeElement
+      if (!active || active === document.body) document.querySelector('main')?.focus()
+    }
+    hadError.current = error
+  }, [error])
 
   const fiadosSummary = useMemo(() => summarizeFiados(fiados), [fiados])
   const periodLabel = formatMonthShort(year, month)
@@ -29,7 +38,7 @@ export default function DashboardPage() {
       {error && (
         <Alert
           action={
-            <Button variant="secondary" size="sm" onClick={retry}>
+            <Button variant="secondary" size="sm" loading={retrying} keepFocusWhileLoading onClick={retry}>
               Tentar novamente
             </Button>
           }

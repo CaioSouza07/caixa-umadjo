@@ -42,9 +42,10 @@ export default function NewTransactionModal({ onClose }) {
     <Modal
       title="Novo lançamento"
       onClose={onClose}
+      dismissible={!submitting}
       footer={
         <div className="grid grid-cols-[1fr_2fr] gap-2 desktop:flex desktop:justify-end">
-          <Button variant="secondary" size="lg" onClick={onClose}>
+          <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
             Cancelar
           </Button>
           <Button type="submit" form={FORM_ID} size="lg" loading={submitting}>

@@ -81,7 +81,8 @@ em `docs/adr/`, tudo no mesmo PR.
   lista: expõe `create`, `remove` e um contador `version`; cada tela busca os próprios dados num hook (ex.:
   `useDashboardData`) e refaz a busca quando `version` muda. Sem biblioteca de cache (ADR 0009). Fiados
   (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
-  Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras)
+  Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
+  `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton` e `toast/`);
   `src/lib/` → `http.js`, `storage.js`, `format.js` e `date.js`
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),

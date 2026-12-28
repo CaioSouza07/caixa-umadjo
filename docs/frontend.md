@@ -57,7 +57,7 @@ src/
   layouts/          AuthLayout (card das telas de autenticação) e AppLayout (área logada)
     app/            AppHeader, UserMenu e MainNav, usados pelo AppLayout
   lib/              infraestrutura sem regra de negócio: http.js (cliente HTTP), storage.js (localStorage),
-                    format.js (moeda, data, iniciais, meses) e date.js (datas locais em YYYY-MM-DD)
+                    format.js (moeda, data, iniciais, meses) e date.js (hoje e mês atual em America/Sao_Paulo)
   pages/            telas fora de uma feature (ComingSoonPage)
   styles/           index.css: Tailwind e tokens visuais
 ```
@@ -184,7 +184,7 @@ A `DashboardPage` (`features/dashboard`) busca os lançamentos pelo hook `useDas
 | `GET /transactions/summary?from=<mês atual>&to=<mês atual>` | Saldo, indicadores, gráfico e fechamento (convertidos por `toDashboardSummary`, em `utils/summary.js`) |
 | `GET /transactions?size=5` (sem período) | Últimos lançamentos |
 
-O mês atual vem do relógio do navegador (`currentMonth()`), no formato `AAAA-MM`.
+O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `America/Sao_Paulo` (o mesmo da API, independente do fuso do navegador), no formato `AAAA-MM`.
 
 | Bloco | Regra |
 |---|---|
@@ -199,7 +199,7 @@ O mês atual vem do relógio do navegador (`currentMonth()`), no formato `AAAA-M
 
 **Recarregando.** O hook refaz as duas chamadas quando o `version` do `TransactionsProvider` muda (ver [Lançamentos pela API](#lançamentos-pela-api)). Durante essa busca, os valores anteriores continuam na tela, sem placeholders. Uma resposta que chega depois de outra busca mais nova é descartada.
 
-**Erro.** Se alguma das chamadas falhar (API fora do ar, `500`, período recusado), aparece no topo um `Alert` "Não foi possível carregar o painel." com o botão "Tentar novamente", que volta ao estado de carregando e refaz as chamadas. Sem dados anteriores, os cards ficam com os placeholders parados; com dados anteriores (falha ao recarregar), os valores antigos continuam na tela abaixo do alerta. Um `401` desloga, como em qualquer chamada autenticada ([Sessão](#sessão)).
+**Erro.** Se alguma das chamadas falhar (API fora do ar, `500`, período recusado), aparece no topo um `Alert` "Não foi possível carregar o painel." com o botão "Tentar novamente", que refaz as chamadas. Durante a nova tentativa, o alerta continua na tela e o botão fica em carregando (spinner, `aria-busy` e `aria-disabled`, sem perder o foco; cliques e `Enter` repetidos são ignorados), e os placeholders voltam a pulsar. Se a tentativa falhar, o alerta fica e o foco continua no botão. Se der certo, o alerta sai e, se o foco estava nele (ou tinha caído no `body`), vai para o `<main>` (`tabIndex={-1}`), como no toast. Sem dados anteriores, os cards ficam com os placeholders parados enquanto o alerta está na tela; com dados anteriores (falha ao recarregar), os valores antigos continuam na tela abaixo do alerta. Um `401` desloga, como em qualquer chamada autenticada ([Sessão](#sessão)).
 
 No mobile, a coluna "Caixa do departamento" (saldo e últimos lançamentos) vem primeiro. Os indicadores ficam em 2 colunas, com Cantina ocupando a linha inteira, abaixo de 900px e também no desktop quando a coluna tem menos de 600px de largura útil (container query); nos outros casos, 3 colunas.
 
@@ -212,13 +212,13 @@ O `NewTransactionProvider` guarda se o modal está aberto e expõe `openNewTrans
 | Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada. O modal não lança `CANTINA`: esse tipo vem da Cantina | — |
 | Valor (R$) | `inputMode="decimal"`, aceita `25`, `25,5` e `1.234,56` (`parseDecimalBR`) | `Informe um valor maior que zero, por exemplo 25,00.` |
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
-| Data | `type="date"`, padrão hoje, `max` = hoje. Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação), com a mesma mensagem da API | `Informe a data do lançamento.` / `A data não pode ser no futuro.` |
+| Data | `type="date"`, padrão hoje, `max` = hoje, com "hoje" no fuso `America/Sao_Paulo` (`todayISO()` de `lib/date.js`, igual à API). Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação), com a mesma mensagem da API | `Informe a data do lançamento.` / `A data não pode ser no futuro.` |
 
 O campo Comprovante fica oculto até a issue de comprovantes no front, e o modal não envia `hasReceipt`. O `FileField` continua em `components/ui` para essa issue.
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
 - O botão principal muda de texto: "Registrar entrada" ou "Registrar saída".
-- Ao salvar, chama `create` do `TransactionsProvider`, que faz `POST /transactions` com `{ date, description, type, amountCents }` (o valor digitado convertido para centavos). Durante o envio, o botão mostra "Salvando…" com spinner e fica desabilitado.
+- Ao salvar, chama `create` do `TransactionsProvider`, que faz `POST /transactions` com `{ date, description, type, amountCents }` (o valor digitado convertido para centavos). Durante o envio, o botão mostra "Salvando…" com spinner e fica desabilitado, e o modal não fecha: `Esc` e o clique no overlay são ignorados, e o "×" e o "Cancelar" ficam desabilitados (`dismissible={false}` no `Modal`). Assim ninguém fecha achando que cancelou e lança de novo.
 - Com sucesso (`201`), o modal fecha, o `version` sobe (o dashboard recarrega) e aparece o toast "Entrada de R$ 25,00 registrada." (ou "Saída de ..."), com o botão "Desfazer".
 - Um `400` com `details` mostra cada mensagem no campo correspondente (`amountCents` → Valor, `description` → Descrição, `date` → Data), com foco no primeiro campo com erro na ordem do formulário. O mapeamento fica em `utils/formErrors.js` (`mapApiError`).
 - Os demais erros (falha de rede, `500`, `400` sem campo conhecido) aparecem num `Alert` no topo do formulário, que some quando o usuário edita qualquer campo ou troca o tipo. O modal continua aberto, com o que foi digitado.
@@ -233,9 +233,8 @@ Apontadas no code review e no QA do #12 e aceitas para o merge:
 
 Do #30:
 
-- "Hoje" e o mês atual vêm do relógio do navegador, e a API usa `America/Sao_Paulo`. Com o navegador em outro fuso, perto da virada do dia ou do mês, o formulário pode aceitar uma data que a API recusa (a mensagem aparece no campo Data) e o resumo pode pedir um mês que a API ainda considera futuro (o painel mostra o alerta de erro).
-- Fechar o modal enquanto o envio está em andamento não cancela o `POST`: se ele der certo, o lançamento é criado, o dashboard recarrega e o toast aparece mesmo assim.
-- O cliente HTTP não tem timeout: com a API pendurada (sem responder), o painel fica em "carregando" e o botão do modal em "Salvando…".
+- "Hoje" e o mês atual seguem `America/Sao_Paulo`, como a API, e não o fuso do navegador. Para quem está em outro fuso, perto da meia-noite a data padrão do modal pode ser "ontem" ou "amanhã" do relógio local, mas é sempre uma data que a API aceita.
+- O cliente HTTP não tem timeout: com a API pendurada (sem responder), o painel fica em "carregando" e o botão do modal em "Salvando…". Como o modal não fecha durante o envio, nesse caso só recarregar a página o tira da tela.
 
 ## Dados da área logada
 
@@ -292,9 +291,9 @@ Além dos componentes do login, `components/ui` tem:
 
 | Componente | Uso |
 |---|---|
-| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login |
+| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login. Com `loading`, o botão fica `disabled`, o que tira o foco dele; com `keepFocusWhileLoading`, ele usa `aria-disabled` no lugar, continua focável e ignora cliques (usado no "Tentar novamente" do dashboard) |
 | `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
-| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
+| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Com `dismissible={false}`, ignora o `Esc` e o clique no overlay e desabilita o "×" (o modal "Novo lançamento" usa isso durante o envio). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover". Ao escolher ou remover, o foco vai para o controle que aparece no lugar ("Remover" ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |

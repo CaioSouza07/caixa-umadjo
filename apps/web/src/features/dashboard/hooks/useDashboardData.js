@@ -7,7 +7,7 @@ export const RECENT_LIMIT = 5
 
 export function useDashboardData(period) {
   const { version } = useTransactions()
-  const [state, setState] = useState({ data: null, loading: true, error: false })
+  const [state, setState] = useState({ data: null, loading: true, error: false, retrying: false })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -20,11 +20,12 @@ export function useDashboardData(period) {
           data: { ...toDashboardSummary(summary), recent: recent.items },
           loading: false,
           error: false,
+          retrying: false,
         })
       })
       .catch(() => {
         if (!active) return
-        setState((current) => ({ ...current, loading: false, error: true }))
+        setState((current) => ({ ...current, loading: false, error: true, retrying: false }))
       })
 
     return () => {
@@ -33,7 +34,7 @@ export function useDashboardData(period) {
   }, [period, version, attempt])
 
   const retry = useCallback(() => {
-    setState((current) => ({ ...current, loading: true, error: false }))
+    setState((current) => ({ ...current, loading: current.data == null, retrying: true }))
     setAttempt((current) => current + 1)
   }, [])
 
