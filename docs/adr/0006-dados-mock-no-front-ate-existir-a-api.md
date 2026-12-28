@@ -1,6 +1,6 @@
 # 0006. Dados mock no front até existir a API de lançamentos
 
-- Status: Substituído por ADR 0009 para os lançamentos (#15); continua valendo para os fiados
+- Status: Substituído por ADR 0009 para os lançamentos (#30); continua valendo para os fiados
 - Data: 2026-12-03
 - PR: #12
 

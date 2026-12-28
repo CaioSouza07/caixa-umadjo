@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #15, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)).
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)).
 
 ## Stack
 
@@ -231,7 +231,7 @@ Apontadas no code review e no QA do #12 e aceitas para o merge:
 - O campo Valor não tem máximo no front. Acima de R$ 9.999.999,99 a API recusa e a mensagem aparece no campo; valores altos dentro do limite ainda podem estourar o card do saldo.
 - Ao escolher "Minha conta" ou "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`.
 
-Do #15:
+Do #30:
 
 - "Hoje" e o mês atual vêm do relógio do navegador, e a API usa `America/Sao_Paulo`. Com o navegador em outro fuso, perto da virada do dia ou do mês, o formulário pode aceitar uma data que a API recusa (a mensagem aparece no campo Data) e o resumo pode pedir um mês que a API ainda considera futuro (o painel mostra o alerta de erro).
 - Fechar o modal enquanto o envio está em andamento não cancela o `POST`: se ele der certo, o lançamento é criado, o dashboard recarrega e o toast aparece mesmo assim.
@@ -239,7 +239,7 @@ Do #15:
 
 ## Dados da área logada
 
-Os lançamentos vêm da API desde o #15; os fiados continuam mock até a API e a tela da Cantina existirem ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
+Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a tela da Cantina existirem ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
 
 ### Lançamentos pela API
 
@@ -358,7 +358,7 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12 e do #15 e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12 e do #30 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).

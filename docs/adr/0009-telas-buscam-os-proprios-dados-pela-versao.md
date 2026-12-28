@@ -2,7 +2,7 @@
 
 - Status: Aceito
 - Data: 2026-12-28
-- PR: #15
+- PR: #30
 - Substitui, para os lançamentos: [ADR 0006](0006-dados-mock-no-front-ate-existir-a-api.md)
 
 ## Contexto
