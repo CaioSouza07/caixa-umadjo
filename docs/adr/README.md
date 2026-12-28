@@ -11,9 +11,10 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0003](0003-senha-limitada-a-72-bytes.md) | Senha limitada a 72 bytes, não a 72 caracteres | Aceito |
 | [0004](0004-compose-separado-banco-e-app.md) | Compose separado para banco e para as aplicações | Aceito |
 | [0005](0005-smoke-so-sobe-e-responde.md) | Smoke test da CI só verifica se sobe e responde | Aceito |
-| [0006](0006-dados-mock-no-front-ate-existir-a-api.md) | Dados mock no front até existir a API de lançamentos | Aceito |
+| [0006](0006-dados-mock-no-front-ate-existir-a-api.md) | Dados mock no front até existir a API de lançamentos | Substituído por ADR 0009 (lançamentos); vale para os fiados |
 | [0007](0007-controllers-no-dominio.md) | Controllers de domínio em `domain/<entidade>/controller` | Aceito |
 | [0008](0008-centavos-e-fuso-de-sao-paulo.md) | Dinheiro em centavos inteiros e datas pelo `Clock` em `America/Sao_Paulo` | Aceito |
+| [0009](0009-telas-buscam-os-proprios-dados-pela-versao.md) | Telas buscam os próprios dados e recarregam pela versão do provider | Aceito |
 
 ## Criando um ADR
 

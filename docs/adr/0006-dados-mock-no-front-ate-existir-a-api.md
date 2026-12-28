@@ -1,6 +1,6 @@
 # 0006. Dados mock no front até existir a API de lançamentos
 
-- Status: Aceito
+- Status: Substituído por ADR 0009 para os lançamentos (#15); continua valendo para os fiados
 - Data: 2026-12-03
 - PR: #12
 
@@ -24,6 +24,7 @@ A primeira tela real da área logada (dashboard e modal "Novo lançamento") foi 
 
 ## Veja também
 
-- [Front: dados mockados](../frontend.md#dados-mockados)
+- [ADR 0009](0009-telas-buscam-os-proprios-dados-pela-versao.md)
+- [Front: dados da área logada](../frontend.md#dados-da-área-logada)
 - [Arquitetura](../architecture.md#front)
 - [Índice dos ADRs](README.md)

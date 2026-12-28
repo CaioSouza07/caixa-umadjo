@@ -42,6 +42,7 @@ function PlaceholderBars() {
       {[inHeight, outHeight].map((height, bar) => (
         <Skeleton
           key={bar}
+          inline={false}
           className="w-7 rounded-t-[10px] rounded-b-sm"
           style={{ height: `${height}%` }}
         />

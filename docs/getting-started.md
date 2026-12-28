@@ -63,7 +63,7 @@ Não existe endpoint público de cadastro: o primeiro usuário é criado direto 
 
 Login: `admin@email.com` com a senha escolhida. O mesmo comando troca a senha se o admin já existir. Detalhes em [scripts/README.md](../scripts/README.md#db-create-adminsh).
 
-Para conferir, abra o front (http://localhost:5173, ou http://localhost:3000 no Docker) e entre com `admin@email.com` e a senha escolhida. Sem login, qualquer rota leva para `/login`; depois de entrar, o front mostra o dashboard. Os dados do dashboard são mock gerados no próprio front: o que for lançado pelo "Novo lançamento" não vai para a API e some ao recarregar a página. Os endpoints de lançamentos já existem e podem ser chamados direto ([API: lançamentos](api/transactions.md)), mas o front ainda não os usa. O funcionamento da tela está em [Front](frontend.md#área-logada).
+Para conferir, abra o front (http://localhost:5173, ou http://localhost:3000 no Docker) e entre com `admin@email.com` e a senha escolhida. Sem login, qualquer rota leva para `/login`; depois de entrar, o front mostra o dashboard. Com o banco limpo, o dashboard abre zerado; o que for lançado pelo "Novo lançamento" vai para a API ([API: lançamentos](api/transactions.md)) e continua lá ao recarregar. Os fiados da cantina ainda são mock gerados no próprio front. O funcionamento da tela está em [Front](frontend.md#área-logada).
 
 Também dá para fazer login direto pela API:
 

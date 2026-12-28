@@ -1,53 +1,52 @@
 import { useMemo } from 'react'
-import { currentMonth } from '../../../lib/date.js'
+import Alert from '../../../components/ui/Alert.jsx'
+import Button from '../../../components/ui/Button.jsx'
+import { currentMonth, monthKey } from '../../../lib/date.js'
 import { formatMonthLong, formatMonthShort } from '../../../lib/format.js'
 import { useFiados } from '../../cantina/hooks/useFiados.js'
 import { summarizeFiados } from '../../cantina/utils/fiadosSummary.js'
 import { useNewTransaction } from '../../transactions/hooks/useNewTransaction.js'
-import { useTransactions } from '../../transactions/hooks/useTransactions.js'
-import {
-  computeBalance,
-  monthClosing,
-  monthTotals,
-  recentTransactions,
-  weeklyFlow,
-} from '../../transactions/utils/summary.js'
 import BalanceCard from '../components/BalanceCard.jsx'
 import CashFlowChart from '../components/CashFlowChart.jsx'
 import ClosingCard from '../components/ClosingCard.jsx'
 import FiadosCard from '../components/FiadosCard.jsx'
 import RecentTransactions from '../components/RecentTransactions.jsx'
 import StatCards from '../components/StatCards.jsx'
+import { RECENT_LIMIT, useDashboardData } from '../hooks/useDashboardData.js'
 
 export default function DashboardPage() {
-  const { transactions, initialBalanceCents } = useTransactions()
   const { openNewTransaction } = useNewTransaction()
   const fiados = useFiados()
   const { year, month } = currentMonth()
+  const { data, loading, error, retry } = useDashboardData(monthKey(year, month))
 
-  const data = useMemo(
-    () => ({
-      balanceCents: computeBalance(transactions, initialBalanceCents),
-      totals: monthTotals(transactions, year, month),
-      weeks: weeklyFlow(transactions, year, month),
-      closing: monthClosing(transactions, initialBalanceCents, year, month),
-      recent: recentTransactions(transactions, 5),
-    }),
-    [transactions, initialBalanceCents, year, month],
-  )
   const fiadosSummary = useMemo(() => summarizeFiados(fiados), [fiados])
   const periodLabel = formatMonthShort(year, month)
 
   return (
     <div className="flex flex-col gap-4 desktop:min-h-full">
       <h1 className="sr-only">Dashboard</h1>
-      <div className="grid gap-4 desktop:flex-1 desktop:grid-cols-[minmax(0,1fr)_320px]">
+      {error && (
+        <Alert
+          action={
+            <Button variant="secondary" size="sm" onClick={retry}>
+              Tentar novamente
+            </Button>
+          }
+        >
+          Não foi possível carregar o painel.
+        </Alert>
+      )}
+      <div
+        aria-busy={loading || undefined}
+        className="grid gap-4 desktop:flex-1 desktop:grid-cols-[minmax(0,1fr)_320px]"
+      >
         <div className="flex min-w-0 flex-col gap-3.5">
-          <StatCards monthName={formatMonthLong(month)} totals={data.totals} />
-          <CashFlowChart weeks={data.weeks} periodLabel={periodLabel} />
+          <StatCards monthName={formatMonthLong(month)} totals={data?.totals} />
+          <CashFlowChart weeks={data?.weeks} periodLabel={periodLabel} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
             <FiadosCard summary={fiadosSummary} />
-            <ClosingCard periodLabel={periodLabel} closing={data.closing} />
+            <ClosingCard periodLabel={periodLabel} closing={data?.closing} />
           </div>
         </div>
         <aside
@@ -57,8 +56,8 @@ export default function DashboardPage() {
           <h2 id="caixa-departamento" className="m-0 text-base leading-[22px] font-medium">
             Caixa do departamento
           </h2>
-          <BalanceCard balanceCents={data.balanceCents} onNewTransaction={openNewTransaction} />
-          <RecentTransactions transactions={data.recent} />
+          <BalanceCard balanceCents={data?.balanceCents} onNewTransaction={openNewTransaction} />
+          <RecentTransactions transactions={data?.recent} placeholderCount={RECENT_LIMIT} />
         </aside>
       </div>
     </div>

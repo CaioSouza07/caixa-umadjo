@@ -2,7 +2,7 @@
 
 Projeto de caixa do departamento de jovens. Monorepo com a API (Spring Boot) e o front web (React).
 
-Hoje a API tem cadastro de usuários, login com JWT, controle de acesso por role (`ADMIN` / `COMMON`), lançamentos com resumo por período e saldo de abertura ([API: lançamentos](docs/api/transactions.md)). O front tem a tela de login, com rotas protegidas, e a área logada com dashboard, modal "Novo lançamento" e páginas "Em construção" para as demais telas. Os dados do dashboard ainda são mockados no front: ele ainda não chama a API de lançamentos, a cantina ainda não existe na API, e nada do que é lançado pelo front fica salvo ([Front: dados mockados](docs/frontend.md#dados-mockados)).
+Hoje a API tem cadastro de usuários, login com JWT, controle de acesso por role (`ADMIN` / `COMMON`), lançamentos com resumo por período e saldo de abertura ([API: lançamentos](docs/api/transactions.md)). O front tem a tela de login, com rotas protegidas, e a área logada com dashboard, modal "Novo lançamento" e páginas "Em construção" para as demais telas. O dashboard e o "Novo lançamento" usam a API de lançamentos; os fiados da cantina ainda são mockados no front, porque a cantina ainda não existe na API ([Front: dados da área logada](docs/frontend.md#dados-da-área-logada)).
 
 ## Stack
 

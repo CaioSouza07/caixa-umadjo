@@ -19,7 +19,7 @@ flowchart LR
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
 ```
 
-Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". O front ainda não usa a API de lançamentos, e fiados (cantina) ainda não existem na API: no front, os dois são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
+Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". O dashboard e o modal usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Fiados (cantina) ainda não existem na API: no front, são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
 
 ## API
 
@@ -97,7 +97,7 @@ O front (`apps/web`) é um projeto React 19 + Vite em JavaScript (JSX), com Tail
 
 O login chama `POST /auth/login` e guarda o token e o usuário no `localStorage`. As chamadas seguintes enviam o token no cabeçalho `Authorization`. `/login` só abre para quem está deslogado, e `/` e as demais rotas da área logada exigem login. O endereço da API vem de `VITE_API_URL`, fixado no build.
 
-Hoje o login é a única chamada do front à API. O dashboard (`features/dashboard`) lê lançamentos e fiados de providers (`TransactionsProvider` e `useFiados`) que geram dados mock em memória; os cálculos ficam em funções puras em `utils/`, e os componentes só recebem valores prontos. Os endpoints de lançamentos já existem na API (#28); a integração troca só essa camada de dados ([Front: dados mockados](frontend.md#dados-mockados)).
+Além do login, o front chama a API de lançamentos: as funções ficam em `features/transactions/api`, e o dashboard (`features/dashboard`) busca o resumo do mês e os últimos lançamentos pelo hook `useDashboardData`. O `TransactionsProvider` não guarda a lista: expõe as ações (`create`, `remove`) e um contador `version`, e cada tela refaz a própria busca quando ele muda ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Os fiados continuam mock em memória (`useFiados`). Os componentes só recebem valores prontos ([Front: dados da área logada](frontend.md#dados-da-área-logada)).
 
 No Docker, ele é compilado com Node 24 e servido por nginx, com fallback de rotas para o `index.html` (`apps/web/nginx.conf`). Detalhes em [Front](frontend.md).
 

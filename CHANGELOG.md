@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Dashboard e modal "Novo lançamento" integrados com a API de lançamentos: `features/transactions/api/transactionsApi.js` (`listTransactions`, `getTransaction`, `createTransaction`, `updateTransaction`, `deleteTransaction` e `getSummary`); o dashboard usa `GET /transactions/summary` do mês atual (saldo, indicadores, gráfico e fechamento) e `GET /transactions?size=5` (últimos lançamentos), com placeholders cinza enquanto carrega e um alerta "Não foi possível carregar o painel." com "Tentar novamente" em caso de erro. O modal salva com `POST /transactions` ("Salvando…" com spinner), mostra os erros `400` da API nos campos e os demais num alerta, e o "Desfazer" chama `DELETE /transactions/{id}`. ADR 0009. (#15)
+- Componente `Skeleton`, `action` no `Alert` e variante `error` no toast ("Não foi possível desfazer."). (#15)
 - API de lançamentos: `POST`, `GET`, `PUT` e `DELETE` de `/transactions` (qualquer usuário logado; só lançamentos `MANUAL` podem ser editados ou excluídos, os de `origin` `CANTINA`/`FIADO` respondem `409`), lista paginada com filtro de período, tipo e busca sem acento e por valor em formato brasileiro, e `GET /transactions/summary` com saldo atual, período, saldo mês a mês (inclusive meses vazios) e semanas, somados no banco. Valores em centavos inteiros e datas no fuso `America/Sao_Paulo` por um bean `Clock` (ADR 0008). (#28)
 - Saldo de abertura do caixa: `GET /settings/cash` para qualquer usuário logado e `PUT /settings/cash` só para `ADMIN`. (#28)
 - Migration `V3`: tabelas `transactions` e `cash_settings` (linha única já inserida). (#28)
@@ -42,6 +44,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- O `TransactionsProvider` deixa de guardar a lista de lançamentos: expõe `create`, `remove` e um contador `version`, e cada tela refaz a própria busca quando ele muda. Os cálculos de saldo, totais, semanas e fechamento saem do front (vêm do resumo da API). (#15)
+- A data futura no modal passa a mostrar a mesma mensagem da API: "A data não pode ser no futuro.". (#15)
+- Documentação atualizada no #15: `docs/frontend.md` (camada de API, recarga pelo `version`, carregando e erro do dashboard, o que ainda é mock), `CLAUDE.md`, `README.md`, `docs/architecture.md`, `docs/getting-started.md`, e ADR 0006 marcado como substituído pelo ADR 0009 para os lançamentos. (#15)
 - Controllers de domínio passam a ficar em `domain/<entidade>/controller`; o `AuthController` continua em `infra/authentication/controller` (ADR 0007). Convenção registrada em `CLAUDE.md`, `docs/architecture.md` e `docs/contributing.md`. (#28)
 - O Jackson recusa número fracionado em campo inteiro (`spring.jackson.deserialization.accept-float-as-int: false`): `amountCents: 10.5` responde `400` em vez de virar `10`. (#28)
 - README, `docs/architecture.md`, `docs/frontend.md` e `docs/getting-started.md` passam a dizer que a API de lançamentos existe, mas o front ainda não a usa. (#28)
@@ -59,5 +64,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Removed
 
+- Mock de lançamentos do front (`features/transactions/mocks/transactions.js`) e o saldo inicial fixo de R$ 350,00: o saldo vem do `currentBalanceCents` da API. (#15)
+- Campo "Comprovante" do modal "Novo lançamento", oculto até a issue de comprovantes no front; o modal não envia `hasReceipt`. (#15)
 - Template inicial do Vite no front (`App.jsx`, `App.css`, `index.css`, `assets/`, `public/icons.svg`); o favicon passa a ser o símbolo da UMADJO. (#5)
 - Review automático do Claude em todo PR; o Claude só roda quando é mencionado. (#2)
