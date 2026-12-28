@@ -2,9 +2,9 @@ import Spinner from './Spinner.jsx'
 
 const variants = {
   primary:
-    'bg-brand text-on-brand hover:opacity-85 disabled:bg-disabled disabled:text-ink-disabled disabled:opacity-100',
+    'bg-brand text-on-brand hover:opacity-85 disabled:bg-disabled disabled:text-ink-disabled disabled:opacity-100 aria-disabled:bg-disabled aria-disabled:text-ink-disabled aria-disabled:opacity-100',
   secondary:
-    'bg-card text-ink border border-line hover:opacity-85 disabled:text-ink-disabled disabled:opacity-100',
+    'bg-card text-ink border border-line hover:opacity-85 disabled:text-ink-disabled disabled:opacity-100 aria-disabled:text-ink-disabled aria-disabled:opacity-100',
 }
 
 const sizes = {
@@ -18,22 +18,31 @@ export default function Button({
   variant = 'primary',
   size = 'md',
   loading = false,
+  keepFocusWhileLoading = false,
   fullWidth = false,
   disabled = false,
   className = '',
+  onClick,
   children,
   ...props
 }) {
-  const buttonProps =
-    Component === 'button'
-      ? { type: 'button', disabled: disabled || loading, 'aria-busy': loading || undefined }
-      : {}
+  const isButton = Component === 'button'
+  const softDisabled = isButton && loading && keepFocusWhileLoading
+  const buttonProps = isButton
+    ? {
+        type: 'button',
+        disabled: disabled || (loading && !keepFocusWhileLoading),
+        'aria-busy': loading || undefined,
+        'aria-disabled': softDisabled || undefined,
+      }
+    : {}
 
   return (
     <Component
       {...buttonProps}
-      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed ${sizes[size]} ${variants[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed aria-disabled:cursor-not-allowed ${sizes[size]} ${variants[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
+      onClick={softDisabled ? (event) => event.preventDefault() : onClick}
     >
       {loading && <Spinner />}
       {children}

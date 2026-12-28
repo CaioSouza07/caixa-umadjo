@@ -77,12 +77,13 @@ em `docs/adr/`, tudo no mesmo PR.
 - `src/layouts/AppLayout.jsx` → layout da área logada (header, menu do usuário, navegação lateral no desktop e
   inferior abaixo de 900px) e providers da área logada (toast, lançamentos e modal "Novo lançamento")
 - `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
-- Por enquanto, lançamentos (`features/transactions`) e fiados (`features/cantina`) são mock em memória, sem
-  chamada à API e sem persistência (recarregar volta aos mocks). A API de lançamentos já existe, mas o front
-  ainda não a usa; a de cantina ainda não existe. Meses gerados a partir da data atual; o mês atual usa dias fixos
-  (2, 4, 7, 10, 13, 17 e 20), então o mock pode ter data futura, mas o formulário recusa. Valores em centavos
-  inteiros; cálculos em `utils/` (funções puras). Ver ADR 0006
-- `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal` e `toast/`);
+- Lançamentos vêm da API (`features/transactions/api/transactionsApi.js`). O `TransactionsProvider` não guarda
+  lista: expõe `create`, `remove` e um contador `version`; cada tela busca os próprios dados num hook (ex.:
+  `useDashboardData`) e refaz a busca quando `version` muda. Sem biblioteca de cache (ADR 0009). Fiados
+  (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
+  Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
+  `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
+- `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton` e `toast/`);
   `src/lib/` → `http.js`, `storage.js`, `format.js` e `date.js`
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),
   lido de `apps/web/.env*`, não do `.env` da raiz. Tokens visuais no `@theme` de `src/styles/index.css`

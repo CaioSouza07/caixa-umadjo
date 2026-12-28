@@ -1,4 +1,4 @@
-import { Check, Info, X } from 'lucide-react'
+import { Check, CircleAlert, Info, X } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
 
 const DURATION = 4000
@@ -8,6 +8,7 @@ const DURATION_AFTER_HOVER = 3000
 const variants = {
   success: { className: 'bg-success', Icon: Check },
   neutral: { className: 'bg-brand', Icon: Info },
+  error: { className: 'bg-danger', Icon: CircleAlert },
 }
 
 export default function Toast({ toast, onDismiss }) {

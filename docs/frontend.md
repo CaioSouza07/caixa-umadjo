@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Os dados da área logada ainda são mock em memória: nada do que é lançado ali vai para a API nem fica salvo (ver [Dados mockados](#dados-mockados)).
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)).
 
 ## Stack
 
@@ -25,7 +25,8 @@ src/
   app/              App (AuthProvider + RouterProvider) e definição das rotas (router.jsx)
   components/
     ui/             componentes reutilizáveis: Button, TextField, PasswordField, Alert, Spinner,
-                    Modal, SegmentedControl, FileField, Avatar e toast/ (ToastProvider, useToast, Toast)
+                    Skeleton, Modal, SegmentedControl, FileField, Avatar e toast/ (ToastProvider,
+                    useToast, Toast)
     brand/          Logo (símbolo da UMADJO em SVG)
   config/           env.js: lê o VITE_API_URL
   features/
@@ -38,10 +39,11 @@ src/
       schemas/      loginSchema (Zod)
       utils/        token.js (leitura do exp do JWT) e roles.js (rótulo do papel)
     transactions/   lançamentos do caixa
-      mocks/        transactions.js: lançamentos de exemplo do mês atual e dos 12 meses anteriores
-      context/      TransactionsProvider (lista em memória) e NewTransactionProvider (modal)
+      api/          transactionsApi.js: chamadas a /transactions e /transactions/summary
+      context/      TransactionsProvider (ações e contador de versão) e NewTransactionProvider (modal)
       hooks/        useTransactions, useNewTransaction, useTransactionForm
-      utils/        summary.js: saldo, totais do mês, semanas do gráfico e fechamento (funções puras)
+      utils/        summary.js (resposta do resumo → valores do dashboard, sinal e altura das barras)
+                    e formErrors.js (erros da API → campos do formulário); funções puras
       schemas/      transactionSchema (Zod)
       components/   NewTransactionModal, TransactionIcon
     cantina/        fiados da cantina
@@ -49,12 +51,13 @@ src/
       hooks/        useFiados
       utils/        fiadosSummary.js: total em aberto, pessoas e maiores devedores (função pura)
     dashboard/      tela inicial da área logada
+      hooks/        useDashboardData: busca o resumo do mês e os últimos lançamentos
       pages/        DashboardPage
       components/   BalanceCard, StatCards, CashFlowChart, FiadosCard, ClosingCard, RecentTransactions
   layouts/          AuthLayout (card das telas de autenticação) e AppLayout (área logada)
     app/            AppHeader, UserMenu e MainNav, usados pelo AppLayout
   lib/              infraestrutura sem regra de negócio: http.js (cliente HTTP), storage.js (localStorage),
-                    format.js (moeda, data, iniciais, meses) e date.js (datas locais em YYYY-MM-DD)
+                    format.js (moeda, data, iniciais, meses) e date.js (hoje e mês atual em America/Sao_Paulo)
   pages/            telas fora de uma feature (ComingSoonPage)
   styles/           index.css: Tailwind e tokens visuais
 ```
@@ -62,7 +65,7 @@ src/
 - `features/<feature>/` reúne tudo de uma funcionalidade: chamadas à API, componentes, contexto, hooks, páginas, schemas e utilitários.
 - `components/ui` só tem componentes genéricos, sem regra de negócio, que recebem tudo por props.
 - `lib/` concentra o acesso à API e ao `localStorage`. As features usam essas funções em vez de chamar `fetch` ou `localStorage` direto.
-- Mocks e cálculos ficam fora dos componentes: os componentes do dashboard só recebem valores prontos por props.
+- Chamadas à API, mocks e cálculos ficam fora dos componentes: os componentes do dashboard só recebem valores prontos por props.
 
 ## Rotas
 
@@ -161,7 +164,7 @@ O `PasswordField` tem um botão para mostrar e ocultar a senha, com `aria-label`
 
 ### AppLayout
 
-O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele monta os providers da área logada, nesta ordem: `ToastProvider` → `TransactionsProvider` → `NewTransactionProvider`. Assim, o modal "Novo lançamento" aberto em qualquer tela atualiza o dashboard e mostra o toast. Ao sair, o layout é desmontado e os dados voltam aos mocks no próximo login.
+O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele monta os providers da área logada, nesta ordem: `ToastProvider` → `TransactionsProvider` → `NewTransactionProvider`. Assim, o modal "Novo lançamento" aberto em qualquer tela atualiza o dashboard e mostra o toast. Ao sair, o layout é desmontado; os lançamentos continuam no banco e os fiados voltam aos mocks no próximo login.
 
 - **Header** (`AppHeader`): `Logo` e "Caixa UMADJO" à esquerda; à direita, o `UserMenu`.
 - **Menu do usuário** (`UserMenu`): chip com avatar (iniciais do primeiro e do último nome do `user.name`), nome (truncado em 160px) e papel (`ADMIN` → "Administrador", `COMMON` → "Membro"). No mobile, só avatar e seta. O chip abre um menu (`role="menu"`) com nome e papel no topo e os itens **Minha conta**, **Configurações** e **Sair**. O menu fecha com clique fora, `Esc` (o foco volta ao chip), `Tab` e ao escolher um item; as setas, `Home` e `End` movem o foco entre os itens. O item da rota atual fica destacado (`aria-current="page"`).
@@ -174,16 +177,29 @@ O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele 
 
 ### Dashboard (`/`)
 
-A `DashboardPage` (`features/dashboard`) lê os lançamentos do `useTransactions()` e os fiados do `useFiados()`, calcula tudo com as funções de `utils/summary.js` e `utils/fiadosSummary.js` e passa os valores prontos para os componentes. Todos os valores são exibidos com `tabular-nums`, e saídas e saldos negativos usam o sinal `−` (U+2212).
+A `DashboardPage` (`features/dashboard`) busca os lançamentos pelo hook `useDashboardData`, que faz duas chamadas em paralelo, e lê os fiados do `useFiados()` (mock). Os componentes recebem os valores prontos por props. Todos os valores são exibidos com `tabular-nums`, e saídas e saldos negativos usam o sinal `−` (U+2212).
+
+| Chamada | Alimenta |
+|---|---|
+| `GET /transactions/summary?from=<mês atual>&to=<mês atual>` | Saldo, indicadores, gráfico e fechamento (convertidos por `toDashboardSummary`, em `utils/summary.js`) |
+| `GET /transactions?size=5` (sem período) | Últimos lançamentos |
+
+O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `America/Sao_Paulo` (o mesmo da API, independente do fuso do navegador), no formato `AAAA-MM`.
 
 | Bloco | Regra |
 |---|---|
-| Saldo do caixa | Saldo inicial (R$ 350,00) + Σ(`IN` + `CANTINA`) − Σ`OUT`, sobre todos os lançamentos |
-| Indicadores do mês atual | Entradas = Σ(`IN` + `CANTINA`) do mês; Saídas = Σ`OUT` do mês; Cantina = Σ`CANTINA` do mês |
-| Fluxo do caixa | 4 semanas do mês atual (dias 1–7, 8–14, 15–21 e 22 até o fim), barra de entradas (`IN` + `CANTINA`) e de saídas (`OUT`). Altura proporcional ao maior valor do mês, entre 2% e 80% da área. Semana sem lançamento mostra "Sem movimento". O gráfico tem `role="img"` com um `aria-label` que resume as semanas |
-| Fiados da cantina | "A receber" = Σ dos fiados `OPEN`; "Pessoas devendo" = pessoas distintas com fiado `OPEN`; lista dos 3 maiores devedores |
-| Fechamento | Mês atual, fixo: saldo inicial (acumulado até o fim do mês anterior), entradas, saídas e saldo final |
-| Últimos lançamentos | Os 5 mais recentes (data desc; no empate, o lançado por último primeiro). Ainda não são clicáveis |
+| Saldo do caixa | `currentBalanceCents`: saldo de abertura (`/settings/cash`) + todos os lançamentos, calculado pela API |
+| Indicadores do mês atual | Entradas = `period.inCents` (inclui `CANTINA`); Saídas = `period.outCents`; Cantina = `period.cantinaCents` |
+| Fluxo do caixa | `weeks` do resumo: 4 semanas (dias 1–7, 8–14, 15–21 e 22 até o fim), barra de entradas e de saídas. Altura proporcional ao maior valor do mês, entre 2% e 80% da área. Semana com entradas e saídas zeradas mostra "Sem movimento". O gráfico tem `role="img"` com um `aria-label` que resume as semanas |
+| Fiados da cantina | Mock: "A receber" = Σ dos fiados `OPEN`; "Pessoas devendo" = pessoas distintas com fiado `OPEN`; lista dos 3 maiores devedores |
+| Fechamento | Mês atual, fixo: `period.openingBalanceCents` (saldo até o fim do mês anterior), `inCents`, `outCents` e `closingBalanceCents` |
+| Últimos lançamentos | Os 5 primeiros da lista da API (data desc e, no empate, criado por último primeiro). Ainda não são clicáveis |
+
+**Carregando.** Enquanto a primeira busca não volta, os cards aparecem com placeholders cinza (`Skeleton`) no lugar dos valores, das barras e das linhas dos últimos lançamentos, com a mesma altura do conteúdo real, para o layout não pular. O container dos cards fica com `aria-busy="true"`, e os placeholders só pulsam dentro dele (e só sem `prefers-reduced-motion`). O card de fiados não espera a API.
+
+**Recarregando.** O hook refaz as duas chamadas quando o `version` do `TransactionsProvider` muda (ver [Lançamentos pela API](#lançamentos-pela-api)). Durante essa busca, os valores anteriores continuam na tela, sem placeholders. Uma resposta que chega depois de outra busca mais nova é descartada.
+
+**Erro.** Se alguma das chamadas falhar (API fora do ar, `500`, período recusado), aparece no topo um `Alert` "Não foi possível carregar o painel." com o botão "Tentar novamente", que refaz as chamadas. Durante a nova tentativa, o alerta continua na tela e o botão fica em carregando (spinner, `aria-busy` e `aria-disabled`, sem perder o foco; cliques e `Enter` repetidos são ignorados), e os placeholders voltam a pulsar. Se a tentativa falhar, o alerta fica e o foco continua no botão. Se der certo, o alerta sai e, se o foco estava nele (ou tinha caído no `body`), vai para o `<main>` (`tabIndex={-1}`), como no toast. Sem dados anteriores, os cards ficam com os placeholders parados enquanto o alerta está na tela; com dados anteriores (falha ao recarregar), os valores antigos continuam na tela abaixo do alerta. Um `401` desloga, como em qualquer chamada autenticada ([Sessão](#sessão)).
 
 No mobile, a coluna "Caixa do departamento" (saldo e últimos lançamentos) vem primeiro. Os indicadores ficam em 2 colunas, com Cantina ocupando a linha inteira, abaixo de 900px e também no desktop quando a coluna tem menos de 600px de largura útil (container query); nos outros casos, 3 colunas.
 
@@ -193,53 +209,81 @@ O `NewTransactionProvider` guarda se o modal está aberto e expõe `openNewTrans
 
 | Campo | Comportamento | Mensagem de erro |
 |---|---|---|
-| Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada. O modal não lança `CANTINA`: esse tipo só aparece nos mocks | — |
+| Tipo | `SegmentedControl` Entrada / Saída. Padrão: Entrada. O modal não lança `CANTINA`: esse tipo vem da Cantina | — |
 | Valor (R$) | `inputMode="decimal"`, aceita `25`, `25,5` e `1.234,56` (`parseDecimalBR`) | `Informe um valor maior que zero, por exemplo 25,00.` |
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
-| Data | `type="date"`, padrão hoje, `max` = hoje. Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação) | `Informe a data do lançamento.` / `A data não pode ser depois de hoje.` |
-| Comprovante | Opcional, PDF, JPG ou PNG (`FileField`, com `accept`). Sem o atributo `capture`, para o celular oferecer câmera, fotos e arquivos em vez de abrir direto a câmera. O arquivo não é enviado: só registra `hasReceipt: true` | `Envie um arquivo PDF, JPG ou PNG.` |
+| Data | `type="date"`, padrão hoje, `max` = hoje, com "hoje" no fuso `America/Sao_Paulo` (`todayISO()` de `lib/date.js`, igual à API). Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação), com a mesma mensagem da API | `Informe a data do lançamento.` / `A data não pode ser no futuro.` |
+
+O campo Comprovante fica oculto até a issue de comprovantes no front, e o modal não envia `hasReceipt`. O `FileField` continua em `components/ui` para essa issue.
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
 - O botão principal muda de texto: "Registrar entrada" ou "Registrar saída".
-- Ao salvar, chama `addTransaction`, fecha o modal e mostra o toast "Entrada de R$ 25,00 registrada." (ou "Saída de ..."), com o botão "Desfazer". O "Desfazer" chama `removeTransaction(id)` e troca o toast por "Lançamento desfeito.".
+- Ao salvar, chama `create` do `TransactionsProvider`, que faz `POST /transactions` com `{ date, description, type, amountCents }` (o valor digitado convertido para centavos). Durante o envio, o botão mostra "Salvando…" com spinner e fica desabilitado, e o modal não fecha: `Esc` e o clique no overlay são ignorados, e o "×" e o "Cancelar" ficam desabilitados (`dismissible={false}` no `Modal`). Assim ninguém fecha achando que cancelou e lança de novo.
+- Com sucesso (`201`), o modal fecha, o `version` sobe (o dashboard recarrega) e aparece o toast "Entrada de R$ 25,00 registrada." (ou "Saída de ..."), com o botão "Desfazer".
+- Um `400` com `details` mostra cada mensagem no campo correspondente (`amountCents` → Valor, `description` → Descrição, `date` → Data), com foco no primeiro campo com erro na ordem do formulário. O mapeamento fica em `utils/formErrors.js` (`mapApiError`).
+- Os demais erros (falha de rede, `500`, `400` sem campo conhecido) aparecem num `Alert` no topo do formulário, que some quando o usuário edita qualquer campo ou troca o tipo. O modal continua aberto, com o que foi digitado.
+- O "Desfazer" chama `remove(id)`, que faz `DELETE /transactions/{id}` e sobe o `version`. Com sucesso, troca o toast por "Lançamento desfeito."; se falhar, por "Não foi possível desfazer." (variante `error`). Cliques repetidos no mesmo "Desfazer" enquanto o `DELETE` está em andamento são ignorados.
 
 ### Limitações conhecidas
 
 Apontadas no code review e no QA do #12 e aceitas para o merge:
 
-- Do dia 1 ao 6 do mês, um lançamento novo com data de hoje pode não aparecer em "Últimos lançamentos": os mocks do mês atual com data futura ocupam as 5 vagas da lista (ver [Dados mockados](#dados-mockados)). Saldo, indicadores, gráfico e fechamento atualizam normalmente. Com a API real isso não acontece, porque o formulário recusa data futura.
-- O campo Valor não tem máximo. Valores muito altos (por exemplo, `999.999.999,99`) estouram o card do saldo.
+- O campo Valor não tem máximo no front. Acima de R$ 9.999.999,99 a API recusa e a mensagem aparece no campo; valores altos dentro do limite ainda podem estourar o card do saldo.
 - Ao escolher "Minha conta" ou "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`.
-- Recarregar a página ou sair e entrar de novo descarta o que foi lançado e volta aos mocks.
 
-## Dados mockados
+Do #30:
 
-A API já tem os endpoints de lançamentos e do saldo de abertura (#28, [API: lançamentos](api/transactions.md)), mas o front ainda não os usa; os de cantina ainda não existem. O front não faz nenhuma chamada para esses dados. Os lançamentos e os fiados são gerados em memória quando o `AppLayout` monta: o que o usuário lança fica só no estado do React, e recarregar a página, ou sair e entrar de novo, volta aos mocks. Todos os valores do dashboard (saldo, indicadores, gráfico, fiados, fechamento e últimos lançamentos) vêm desses mocks somados ao que foi lançado na sessão.
+- "Hoje" e o mês atual seguem `America/Sao_Paulo`, como a API, e não o fuso do navegador. Para quem está em outro fuso, perto da meia-noite a data padrão do modal pode ser "ontem" ou "amanhã" do relógio local, mas é sempre uma data que a API aceita.
+- O cliente HTTP não tem timeout: com a API pendurada (sem responder), o painel fica em "carregando" e o botão do modal em "Salvando…". Como o modal não fecha durante o envio, nesse caso só recarregar a página o tira da tela.
 
-| Arquivo | Conteúdo |
+## Dados da área logada
+
+Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a tela da Cantina existirem ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
+
+### Lançamentos pela API
+
+`features/transactions/api/transactionsApi.js` usa o `http` de `src/lib/http.js` (token, erros como `ApiError`, `401` deslogando). O contrato está em [API: lançamentos](api/transactions.md).
+
+| Função | Chamada |
 |---|---|
-| `features/transactions/mocks/transactions.js` | `INITIAL_BALANCE_CENTS` (R$ 350,00) e `createMockTransactions(today)`: 7 lançamentos no mês atual, com um `CANTINA`, e 5 ou 6 por mês nos 12 meses anteriores (meses calculados a partir de `today`, com valores que variam um pouco de mês a mês) |
-| `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` (Ana Clara Souza, R$ 25,00), que o dashboard ignora. As datas das cantinas são o dia 1 do mês atual e o dia 20 do mês anterior |
+| `listTransactions(params)` | `GET /transactions`, com `params` em query string (`from`, `to`, `type`, `q`, `page`, `size`; vazios são omitidos) |
+| `getTransaction(id)` | `GET /transactions/{id}` |
+| `createTransaction(data)` | `POST /transactions` com `{ date, description, type, amountCents }` |
+| `updateTransaction(id, data)` | `PUT /transactions/{id}`, mesmo corpo |
+| `deleteTransaction(id)` | `DELETE /transactions/{id}` (`204`, devolve `null`) |
+| `getSummary(from, to)` | `GET /transactions/summary?from=&to=` (meses `AAAA-MM`) |
 
-Os lançamentos do mês atual usam dias fixos (2, 4, 7, 10, 13, 17 e 20), para o gráfico ter movimento nas semanas 1 a 3 e a semana 4 ficar vazia em qualquer dia do mês, exercitando o "Sem movimento". Por isso o mock pode ter lançamentos com data futura, que entram no saldo, no fechamento e nos "Últimos lançamentos" (no começo do mês, eles podem ocupar a lista inteira; ver [Limitações conhecidas](#limitações-conhecidas)). O formulário continua recusando datas depois de hoje: essa regra vale só para o que o usuário lança. Os ids dos mocks seguem `mock-AAAA-MM-n`, e os dos lançamentos da sessão, `local-n`.
+Hoje o front usa `listTransactions`, `createTransaction`, `deleteTransaction` e `getSummary`; `getTransaction` e `updateTransaction` ficam prontos para o Extrato.
 
-Modelo dos dados, com valores sempre em **centavos inteiros** (a conversão para reais só acontece na exibição):
-
-```js
-{ id, date: 'YYYY-MM-DD', description, type: 'IN' | 'OUT' | 'CANTINA', amountCents, hasReceipt }
-{ id, person, cantinaName, cantinaDate, description, amountCents, status: 'OPEN' | 'PAID' | 'FORGIVEN' }
-```
-
-O `TransactionsProvider` expõe, pelo `useTransactions()`:
+O `TransactionsProvider` não guarda lista nem cache. Ele expõe, pelo `useTransactions()`:
 
 | Campo | Descrição |
 |---|---|
-| `transactions` | Lista de lançamentos |
-| `initialBalanceCents` | Saldo inicial do caixa |
-| `addTransaction(data)` | Adiciona um lançamento e devolve o `id` gerado |
-| `removeTransaction(id)` | Remove um lançamento (usado pelo "Desfazer") |
+| `version` | Número que sobe a cada lançamento criado ou excluído pelo front |
+| `create(data)` | Chama `createTransaction`, sobe o `version` e devolve o lançamento criado |
+| `remove(id)` | Chama `deleteTransaction` e sobe o `version` |
 
-**Integração com a API:** trocar só a camada de dados. O `TransactionsProvider` e o `useFiados` passam a buscar e gravar pela API (com funções em `features/<feature>/api`, como no login), mantendo a mesma interface. Os componentes, os cálculos de `utils/` e o formulário não mudam.
+Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (o `useDashboardData` é o exemplo). Se `create` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca, ao recarregar a página ou depois de uma ação no próprio front.
+
+Modelo de um lançamento, com valores em **centavos inteiros** (a conversão para reais só acontece na exibição):
+
+```js
+{ id, date: 'YYYY-MM-DD', description, type: 'IN' | 'OUT' | 'CANTINA', origin, amountCents, createdAt, updatedAt }
+```
+
+### Fiados (mock)
+
+A API ainda não tem endpoints de cantina. Os fiados são gerados em memória pelo `useFiados()`, quando o dashboard monta: recarregar a página volta aos mocks.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` (Ana Clara Souza, R$ 25,00), que o dashboard ignora. As datas das cantinas são o dia 1 do mês atual e o dia 20 do mês anterior |
+
+```js
+{ id, person, cantinaName, cantinaDate, description, amountCents, status: 'OPEN' | 'PAID' | 'FORGIVEN' }
+```
+
+Quando a API da Cantina existir, o `useFiados` passa a buscar por funções em `features/cantina/api`, seguindo o mesmo padrão dos lançamentos.
 
 ## Componentes de UI
 
@@ -247,18 +291,20 @@ Além dos componentes do login, `components/ui` tem:
 
 | Componente | Uso |
 |---|---|
-| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login |
+| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login. Com `loading`, o botão fica `disabled`, o que tira o foco dele; com `keepFocusWhileLoading`, ele usa `aria-disabled` no lugar, continua focável e ignora cliques (usado no "Tentar novamente" do dashboard) |
 | `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
-| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
+| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Com `dismissible={false}`, ignora o `Esc` e o clique no overlay e desabilita o "×" (o modal "Novo lançamento" usa isso durante o envio). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover". Ao escolher ou remover, o foco vai para o controle que aparece no lugar ("Remover" ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
+| `Alert` | Ganhou `action` (opcional): um elemento à direita da mensagem, como o botão "Tentar novamente" do dashboard. Sem `children`, não renderiza nada |
+| `Skeleton` | Placeholder cinza (`bg-line`, `aria-hidden`). Por padrão é inline, com 0.8em de altura, para ocupar uma linha de texto sem mudar a altura dela; com `inline={false}`, o tamanho vem todo do `className` ou do `style`. Pulsa só dentro de um elemento com `aria-busy="true"` e sem `prefers-reduced-motion` |
 
 ### Toast
 
 O `ToastProvider` (`components/ui/toast`) fica no `AppLayout` e expõe `useToast().show({ message, variant, action })`:
 
-- `variant`: `success` (fundo `success`) ou `neutral` (fundo `brand`). `action` é opcional: `{ label, onClick }`.
+- `variant`: `success` (fundo `success`), `neutral` (fundo `brand`) ou `error` (fundo `danger`, usado no "Não foi possível desfazer."). `action` é opcional: `{ label, onClick }`.
 - Mostra um toast por vez. Um `show` novo substitui o atual.
 - Some sozinho depois de 4s, ou 7s quando tem ação. Com o mouse ou o foco em cima, o tempo pausa; quando os dois saem, ele some em 3s.
 - Se o foco está no toast quando ele some ou é substituído (por exemplo, "Desfazer" ou "×"), o foco volta ao elemento que estava focado antes de entrar no toast ou, sem ele, ao `<main>` (que tem `tabIndex={-1}`). Nunca fica no `body`.
@@ -311,13 +357,13 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5 e do #12 e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12 e do #30 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Integração dos lançamentos e dos fiados com a API, upload real do comprovante e persistência: os dados são mock em memória ([Dados mockados](#dados-mockados)).
+- Fiados reais (a API da Cantina ainda não existe; ver [Fiados (mock)](#fiados-mock)) e comprovante dos lançamentos (o campo fica oculto no modal).
 - Telas de Extrato, Tabelas, Cantina, Relatório, Configurações e Minha conta (hoje são a `ComingSoonPage`).
-- Detalhe, edição e exclusão de lançamento, e seletor de período do card "Fechamento".
+- Detalhe, edição e exclusão de lançamento pela interface, e seletor de período do card "Fechamento" (issue do Extrato).
 - Tema escuro.
 - Testes automatizados. A verificação do front é o lint e o build ([Testes e CI](testing-and-ci.md#web)).
 
@@ -326,5 +372,6 @@ Ficaram fora do escopo do #5 e do #12 e não existem no front hoje:
 - [Arquitetura](architecture.md#front)
 - [Configuração](configuration.md)
 - [API: autenticação](api/auth.md)
+- [API: lançamentos](api/transactions.md)
 - [API: erros](api/errors.md)
 - [Índice da documentação](README.md)
