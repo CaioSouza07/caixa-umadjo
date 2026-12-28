@@ -6,7 +6,7 @@ import SegmentedControl from '../../../components/ui/SegmentedControl.jsx'
 import TextField from '../../../components/ui/TextField.jsx'
 import { useTransactionForm } from '../hooks/useTransactionForm.js'
 
-const FORM_ID = 'new-transaction-form'
+const FORM_ID = 'transaction-form'
 
 const TYPE_OPTIONS = [
   {
@@ -29,18 +29,29 @@ const TYPE_OPTIONS = [
   },
 ]
 
-function submitLabel(type, submitting) {
+function submitLabel(type, submitting, editing) {
   if (submitting) return 'Salvando…'
+  if (editing) return 'Salvar alterações'
   return type === 'OUT' ? 'Registrar saída' : 'Registrar entrada'
 }
 
-export default function NewTransactionModal({ onClose }) {
-  const { field, control, type, today, errors, formError, clearFormError, submitting, onSubmit } =
-    useTransactionForm({ onSaved: onClose })
+export default function TransactionFormModal({ transaction, onClose }) {
+  const {
+    editing,
+    field,
+    control,
+    type,
+    today,
+    errors,
+    formError,
+    clearFormError,
+    submitting,
+    onSubmit,
+  } = useTransactionForm({ transaction, onSaved: onClose })
 
   return (
     <Modal
-      title="Novo lançamento"
+      title={editing ? 'Editar lançamento' : 'Novo lançamento'}
       onClose={onClose}
       dismissible={!submitting}
       footer={
@@ -49,7 +60,7 @@ export default function NewTransactionModal({ onClose }) {
             Cancelar
           </Button>
           <Button type="submit" form={FORM_ID} size="lg" loading={submitting}>
-            {submitLabel(type, submitting)}
+            {submitLabel(type, submitting, editing)}
           </Button>
         </div>
       }

@@ -71,3 +71,13 @@ export function formatMonthLong(month) {
 export function formatMonthShort(year, month) {
   return `${MONTHS[month - 1].slice(0, 3)} ${year}`
 }
+
+export function formatDecimalBR(cents) {
+  const whole = Math.floor(cents / 100)
+  const fraction = String(cents % 100).padStart(2, '0')
+  return `${whole},${fraction}`
+}
+
+export function formatMonthYearLong(year, month) {
+  return `${MONTHS[month - 1].toLowerCase()} de ${year}`
+}

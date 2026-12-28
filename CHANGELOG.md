@@ -8,6 +8,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Added
 
+- Tela Extrato (`/extrato`): breadcrumb "Dashboard › Extrato", botões de período, "Gerar relatório" e "Novo lançamento", faixa de totais do período (`GET /transactions/summary`), busca por descrição ou valor com espera de 300 ms (`q`), filtros Todos · Entradas · Saídas · Cantina (`type`), lista paginada com "Carregar mais" (50 por página), estados vazio, carregando e erro no padrão do dashboard. Período, tipo e busca ficam na URL (`?de=&ate=&tipo=&busca=`). (#32)
+- Período compartilhado (`PeriodProvider`, padrão mês atual) e seletor de período em janela, com atalhos, selects De/Até, texto ao vivo e validação; o card Fechamento do dashboard ganhou a etiqueta clicável e passa a mostrar o período escolhido. ADR 0010. (#32)
+- Detalhe do lançamento em janela, aberto pelo Extrato e pelos "Últimos lançamentos" do dashboard (agora clicáveis): lançamentos `MANUAL` podem ser excluídos (dois cliques) e editados (modal em modo edição, `PUT`), com toasts "Lançamento excluído." e "Lançamento atualizado." e "Desfazer"; os de origem `CANTINA`/`FIADO` só mostram o aviso e "Abrir cantina". Erros da API, como o `409`, aparecem num alerta na janela. (#32)
+- Componentes `Pill` e `Breadcrumb`, variantes `danger` e `dangerOutline` no `Button` e `icon`/`subtitle` no `Modal`. (#32)
 - Dashboard e modal "Novo lançamento" integrados com a API de lançamentos: `features/transactions/api/transactionsApi.js` (`listTransactions`, `getTransaction`, `createTransaction`, `updateTransaction`, `deleteTransaction` e `getSummary`); o dashboard usa `GET /transactions/summary` do mês atual (saldo, indicadores, gráfico e fechamento) e `GET /transactions?size=5` (últimos lançamentos), com placeholders cinza enquanto carrega e um alerta "Não foi possível carregar o painel." com "Tentar novamente" em caso de erro. O modal salva com `POST /transactions` ("Salvando…" com spinner), mostra os erros `400` da API nos campos e os demais num alerta, e o "Desfazer" chama `DELETE /transactions/{id}`. ADR 0009. (#30)
 - Componente `Skeleton`, `action` no `Alert`, variante `error` no toast ("Não foi possível desfazer."), `keepFocusWhileLoading` no `Button` e `dismissible` no `Modal`. (#30)
 - O modal "Novo lançamento" não fecha durante o envio (`Esc`, overlay, "×" e "Cancelar"), e o "Tentar novamente" do dashboard mantém o alerta e o foco durante a nova tentativa e leva o foco ao `<main>` quando dá certo. (#30)
@@ -45,6 +49,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 
 ### Changed
 
+- O modal "Novo lançamento" vira o modal de lançamento, com modo edição: `NewTransactionProvider`/`useNewTransaction`/`NewTransactionModal` passam a ser `TransactionFormProvider`/`useTransactionFormModal`/`TransactionFormModal`, e o `TransactionsProvider` ganhou `update`. Documentação atualizada em `docs/frontend.md` (Extrato e parâmetros da URL, período compartilhado, seletor, detalhe e limitações conhecidas), `docs/architecture.md`, `README.md`, `CLAUDE.md` e no índice de `docs/`. (#32)
 - O `TransactionsProvider` deixa de guardar a lista de lançamentos: expõe `create`, `remove` e um contador `version`, e cada tela refaz a própria busca quando ele muda. Os cálculos de saldo, totais, semanas e fechamento saem do front (vêm do resumo da API). (#30)
 - A data futura no modal passa a mostrar a mesma mensagem da API: "A data não pode ser no futuro.". (#30)
 - "Hoje" e o mês atual do front (`lib/date.js`) passam a ser calculados no fuso `America/Sao_Paulo`, o mesmo da API, em vez do fuso do navegador. `toISODate` e `daysInMonth`, sem uso, saíram. (#30)

@@ -34,3 +34,15 @@ export function shiftMonth(year, month, offset) {
   const date = new Date(year, month - 1 + offset, 1)
   return { year: date.getFullYear(), month: date.getMonth() + 1 }
 }
+
+const MONTH_KEY = /^(\d{4})-(0[1-9]|1[0-2])$/
+
+export function parseMonthKey(key) {
+  const match = MONTH_KEY.exec(String(key ?? ''))
+  if (!match) return null
+  return { year: Number(match[1]), month: Number(match[2]) }
+}
+
+export function monthIndex({ year, month }) {
+  return year * 12 + (month - 1)
+}

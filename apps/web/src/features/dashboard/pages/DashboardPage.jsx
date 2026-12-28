@@ -5,20 +5,25 @@ import { currentMonth, monthKey } from '../../../lib/date.js'
 import { formatMonthLong, formatMonthShort } from '../../../lib/format.js'
 import { useFiados } from '../../cantina/hooks/useFiados.js'
 import { summarizeFiados } from '../../cantina/utils/fiadosSummary.js'
-import { useNewTransaction } from '../../transactions/hooks/useNewTransaction.js'
+import { usePeriod } from '../../period/hooks/usePeriod.js'
+import { useTransactionDetails } from '../../transactions/hooks/useTransactionDetails.js'
+import { useTransactionFormModal } from '../../transactions/hooks/useTransactionFormModal.js'
 import BalanceCard from '../components/BalanceCard.jsx'
 import CashFlowChart from '../components/CashFlowChart.jsx'
 import ClosingCard from '../components/ClosingCard.jsx'
 import FiadosCard from '../components/FiadosCard.jsx'
 import RecentTransactions from '../components/RecentTransactions.jsx'
 import StatCards from '../components/StatCards.jsx'
-import { RECENT_LIMIT, useDashboardData } from '../hooks/useDashboardData.js'
+import { closingKey, RECENT_LIMIT, useDashboardData } from '../hooks/useDashboardData.js'
 
 export default function DashboardPage() {
-  const { openNewTransaction } = useNewTransaction()
+  const { openNewTransaction } = useTransactionFormModal()
+  const { openTransactionDetails } = useTransactionDetails()
+  const { period, setPeriod } = usePeriod()
   const fiados = useFiados()
   const { year, month } = currentMonth()
-  const { data, loading, error, retrying, retry } = useDashboardData(monthKey(year, month))
+  const { data, loading, error, retrying, retry } = useDashboardData(monthKey(year, month), period)
+  const closing = data?.closingKey === closingKey(period) ? data.closing : null
   const hadError = useRef(error)
 
   useEffect(() => {
@@ -55,7 +60,7 @@ export default function DashboardPage() {
           <CashFlowChart weeks={data?.weeks} periodLabel={periodLabel} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
             <FiadosCard summary={fiadosSummary} />
-            <ClosingCard periodLabel={periodLabel} closing={data?.closing} />
+            <ClosingCard period={period} onPeriodChange={setPeriod} closing={closing} />
           </div>
         </div>
         <aside
@@ -66,7 +71,11 @@ export default function DashboardPage() {
             Caixa do departamento
           </h2>
           <BalanceCard balanceCents={data?.balanceCents} onNewTransaction={openNewTransaction} />
-          <RecentTransactions transactions={data?.recent} placeholderCount={RECENT_LIMIT} />
+          <RecentTransactions
+            transactions={data?.recent}
+            placeholderCount={RECENT_LIMIT}
+            onSelect={openTransactionDetails}
+          />
         </aside>
       </div>
     </div>

@@ -26,6 +26,15 @@ export function toWeeks(weeks = []) {
   }))
 }
 
+export function toClosing({ period }) {
+  return {
+    openingCents: period.openingBalanceCents,
+    inCents: period.inCents,
+    outCents: period.outCents,
+    closingCents: period.closingBalanceCents,
+  }
+}
+
 export function toDashboardSummary(summary) {
   const { currentBalanceCents, period, weeks } = summary
   return {
@@ -36,11 +45,6 @@ export function toDashboardSummary(summary) {
       cantinaCents: period.cantinaCents,
     },
     weeks: toWeeks(weeks),
-    closing: {
-      openingCents: period.openingBalanceCents,
-      inCents: period.inCents,
-      outCents: period.outCents,
-      closingCents: period.closingBalanceCents,
-    },
+    closing: toClosing(summary),
   }
 }

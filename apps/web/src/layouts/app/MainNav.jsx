@@ -1,6 +1,6 @@
 import { ChartColumn, LayoutDashboard, Plus, ReceiptText, Store, Table2 } from 'lucide-react'
 import { NavLink } from 'react-router'
-import { useNewTransaction } from '../../features/transactions/hooks/useNewTransaction.js'
+import { useTransactionFormModal } from '../../features/transactions/hooks/useTransactionFormModal.js'
 
 const LINKS_BEFORE = [
   { to: '/', label: 'Painel', Icon: LayoutDashboard },
@@ -34,7 +34,7 @@ function NavItem({ to, label, Icon, hideOnMobile }) {
 }
 
 export default function MainNav() {
-  const { openNewTransaction } = useNewTransaction()
+  const { openNewTransaction } = useTransactionFormModal()
 
   return (
     <nav
