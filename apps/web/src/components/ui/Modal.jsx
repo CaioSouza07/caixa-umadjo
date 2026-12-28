@@ -86,7 +86,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 desktop:items-center desktop:p-4"
+      className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 desktop:items-center desktop:p-4 print:hidden"
       onMouseDown={(event) => {
         pointerDownOnOverlay.current = event.target === event.currentTarget
       }}

@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão.
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. A issue #17 trouxe o Relatório (`/relatorio`), com layout de impressão.
 
 ## Stack
 
@@ -39,27 +39,35 @@ src/
       schemas/      loginSchema (Zod)
       utils/        token.js (leitura do exp do JWT) e roles.js (rótulo do papel)
     transactions/   lançamentos do caixa
-      api/          transactionsApi.js: chamadas a /transactions e /transactions/summary
+      api/          transactionsApi.js: chamadas a /transactions e /transactions/summary (inclusive
+                    listAllTransactions, que busca todas as páginas)
       context/      TransactionsProvider (ações e contador de versão), TransactionFormProvider (modal
                     de lançamento, novo e edição) e TransactionDetailsProvider (janela de detalhe)
       hooks/        useTransactions, useTransactionFormModal, useTransactionForm, useTransactionDetails,
                     useTransactionDelete
       utils/        summary.js (resposta do resumo → valores do dashboard e do fechamento, sinal e altura
                     das barras), formErrors.js (erros da API → campos do formulário) e transaction.js
-                    (rótulo do tipo, se é editável, corpo da requisição); funções puras
+                    (rótulo do tipo, se é editável, corpo da requisição, uniqueById); funções puras
       schemas/      transactionSchema (Zod)
       components/   TransactionFormModal, TransactionDetailsModal, TransactionList (linhas clicáveis e
                     placeholders), TransactionIcon
-    period/         período compartilhado (Extrato e Fechamento)
+    period/         período compartilhado (Extrato, Relatório e Fechamento)
       context/      PeriodProvider
-      hooks/        usePeriod
-      utils/        period.js: atalhos, rótulo, contagem de meses, validação e leitura da URL (funções puras)
+      hooks/        usePeriod e usePeriodSearchParams (período espelhado em `de`/`ate` da URL)
+      utils/        period.js: atalhos, rótulos (curto e por extenso), contagem e lista de meses, query
+                    string, validação e leitura da URL (funções puras)
       components/   PeriodButton (etiqueta que abre o seletor) e PeriodPickerModal (seletor)
     statement/      tela Extrato
       hooks/        useStatementParams (período, tipo e busca na URL), useStatementData (totais e lista
                     paginada) e useDebouncedValue
       pages/        StatementPage
       components/   StatementTotals, StatementFilters, StatementResults
+    report/         tela Relatório
+      hooks/        useReportData (resumo + todas as páginas de lançamentos)
+      utils/        report.js: link, título da impressão, "Gerado em", linhas do mês a mês, somas e
+                    ordenação (funções puras)
+      pages/        ReportPage
+      components/   ReportIndicators, ReportMonthly, ReportTransactions
     cantina/        fiados da cantina
       mocks/        fiados.js
       hooks/        useFiados
@@ -93,7 +101,7 @@ As rotas ficam em `src/app/router.jsx`:
 | `/extrato` | `ProtectedRoute` | `AppLayout` | `StatementPage` (ver [Extrato](#extrato-extrato)) |
 | `/tabelas` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Tabelas" |
 | `/cantina` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Cantina" |
-| `/relatorio` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Relatório" |
+| `/relatorio` | `ProtectedRoute` | `AppLayout` | `ReportPage` (ver [Relatório](#relatório-relatorio)) |
 | `/conta` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Minha conta" |
 | `/configuracoes` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Configurações" |
 | qualquer outra | nenhuma | nenhum | redireciona para `/` |
@@ -183,7 +191,7 @@ O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele 
 
 - **Header** (`AppHeader`): `Logo` e "Caixa UMADJO" à esquerda; à direita, o `UserMenu`.
 - **Menu do usuário** (`UserMenu`): chip com avatar (iniciais do primeiro e do último nome do `user.name`), nome (truncado em 160px) e papel (`ADMIN` → "Administrador", `COMMON` → "Membro"). No mobile, só avatar e seta. O chip abre um menu (`role="menu"`) com nome e papel no topo e os itens **Minha conta**, **Configurações** e **Sair**. O menu fecha com clique fora, `Esc` (o foco volta ao chip), `Tab` e ao escolher um item; as setas, `Home` e `End` movem o foco entre os itens. O item da rota atual fica destacado (`aria-current="page"`).
-- **Navegação principal** (`MainNav`, `<nav aria-label="Menu principal">`): Painel, Extrato, **Novo**, Tabelas, Cantina e Relatório. Os links usam `NavLink`; o ativo fica com fundo `brand` e `aria-current="page"`. **Novo** é um botão (`aria-label="Novo lançamento"`) que abre o modal em qualquer rota, com Entrada pré-selecionada.
+- **Navegação principal** (`MainNav`, `<nav aria-label="Menu principal">`): Painel, Extrato, **Novo**, Tabelas, Cantina e Relatório. Os links usam `NavLink`; o ativo fica com fundo `brand` e `aria-current="page"`. O link do Relatório leva o período compartilhado (`/relatorio?de=…&ate=…`) e fica ativo em `/relatorio` com qualquer período. **Novo** é um botão (`aria-label="Novo lançamento"`) que abre o modal em qualquer rota, com Entrada pré-selecionada.
 
 | Largura | Navegação | Rolagem |
 |---|---|---|
@@ -208,7 +216,7 @@ O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `Americ
 | Indicadores do mês atual | Entradas = `period.inCents` (inclui `CANTINA`); Saídas = `period.outCents`; Cantina = `period.cantinaCents` |
 | Fluxo do caixa | `weeks` do resumo: 4 semanas (dias 1–7, 8–14, 15–21 e 22 até o fim), barra de entradas e de saídas. Altura proporcional ao maior valor do mês, entre 2% e 80% da área. Semana com entradas e saídas zeradas mostra "Sem movimento". O gráfico tem `role="img"` com um `aria-label` que resume as semanas |
 | Fiados da cantina | Mock: "A receber" = Σ dos fiados `OPEN`; "Pessoas devendo" = pessoas distintas com fiado `OPEN`; lista dos 3 maiores devedores |
-| Fechamento | Período compartilhado (padrão: mês atual): `period.openingBalanceCents` (saldo até o fim do mês anterior ao início), `inCents`, `outCents` e `closingBalanceCents`. A etiqueta do período (`PeriodButton`, por exemplo "Nov 2026" ou "Set 2026 – Nov 2026", com chevron) abre o [seletor de período](#seletor-de-período). Trocar o período refaz as buscas do painel; enquanto a resposta do período novo não chega, o card mostra os placeholders |
+| Fechamento | Período compartilhado (padrão: mês atual): `period.openingBalanceCents` (saldo até o fim do mês anterior ao início), `inCents`, `outCents` e `closingBalanceCents`. A etiqueta do período (`PeriodButton`, por exemplo "Nov 2026" ou "Set 2026 – Nov 2026", com chevron) abre o [seletor de período](#seletor-de-período). Trocar o período refaz as buscas do painel; enquanto a resposta do período novo não chega, o card mostra os placeholders. "Gerar relatório" abre o [Relatório](#relatório-relatorio) com esse período |
 | Últimos lançamentos | Os 5 primeiros da lista da API (data desc e, no empate, criado por último primeiro). Cada linha é um botão que abre o [detalhe do lançamento](#detalhe-do-lançamento) |
 
 **Carregando.** Enquanto a primeira busca não volta, os cards aparecem com placeholders cinza (`Skeleton`) no lugar dos valores, das barras e das linhas dos últimos lançamentos, com a mesma altura do conteúdo real, para o layout não pular. O container dos cards fica com `aria-busy="true"`, e os placeholders só pulsam dentro dele (e só sem `prefers-reduced-motion`). O card de fiados não espera a API.
@@ -249,11 +257,13 @@ O `PeriodProvider` (`features/period/context`), montado no `AppLayout`, guarda o
 | `period` | `{ from, to }` atual |
 | `setPeriod({ from, to })` | Troca o período. Com o mesmo valor, nada muda (não refaz buscas) |
 
-O Extrato e o card Fechamento do dashboard usam o mesmo período: trocar numa tela vale para a outra. Fica só em memória: recarregar a página volta ao mês atual, exceto no Extrato, que guarda o período na URL ([ADR 0010](adr/0010-periodo-compartilhado-e-url-do-extrato.md)). O Relatório deve usar o mesmo provider quando existir.
+O Extrato, o Relatório e o card Fechamento do dashboard usam o mesmo período: trocar numa tela vale para as outras. Fica só em memória: recarregar a página volta ao mês atual, exceto no Extrato e no Relatório, que guardam o período na URL ([ADR 0010](adr/0010-periodo-compartilhado-e-url-do-extrato.md)).
+
+O espelhamento na URL fica no hook `usePeriodSearchParams()` (`features/period/hooks`), usado pelo Extrato (via `useStatementParams`) e pelo Relatório. Ele lê `de`/`ate` com `readPeriod`: com valores válidos, a URL manda e é copiada para o provider; sem eles, escreve o período do provider na URL (`replace`). Devolve `period`, `changePeriod(next)` (troca provider e URL juntos), `searchParams` e `updateParams(changes)`, para a tela guardar parâmetros próprios (como `tipo` e `busca` do Extrato).
 
 ### Seletor de período
 
-`PeriodButton` (`features/period/components`) é o botão com a etiqueta do período ("Nov 2026" ou "Set 2026 – Nov 2026", com chevron; leitor de tela ouve "Período: …"). Ele recebe `value` e `onChange` e abre o `PeriodPickerModal` (o `Modal` genérico, título "Escolher período"). Tem duas aparências: `chip` (pílula pequena, no Fechamento) e `button` (botão secundário com ícone de calendário, no Extrato).
+`PeriodButton` (`features/period/components`) é o botão com a etiqueta do período ("Nov 2026" ou "Set 2026 – Nov 2026", com chevron; leitor de tela ouve "Período: …"). Ele recebe `value` e `onChange` e abre o `PeriodPickerModal` (o `Modal` genérico, título "Escolher período"). Tem duas aparências: `chip` (pílula pequena, no Fechamento) e `button` (botão secundário com ícone de calendário, no Extrato e no Relatório). Com `label`, mostra esse texto no lugar da etiqueta do período (o Relatório usa "Alterar período", porque o período já aparece no título).
 
 - **Atalhos** em pílulas (`Pill`, com `aria-pressed`): Este mês · Mês passado · Últimos 3 meses · Últimos 6 meses · Últimos 12 meses · Este ano. "Últimos N meses" termina no mês atual. O atalho que corresponde à seleção fica preto. Quando dois atalhos dão o mesmo período, os dois ficam pretos: "Este ano" coincide com "Este mês" em janeiro, com "Últimos 3 meses" em março, com "Últimos 6 meses" em junho e com "Últimos 12 meses" em dezembro. Escolher um atalho só muda a seleção; vale ao aplicar.
 - **De** e **Até**: dois pares de selects (mês por extenso e ano), com nomes acessíveis "Mês inicial", "Ano inicial", "Mês final" e "Ano final". Anos: do atual até 2 anos atrás. Todos os meses aparecem em todos os anos; meses futuros são barrados na validação.
@@ -261,7 +271,7 @@ O Extrato e o card Fechamento do dashboard usam o mesmo período: trocar numa te
 - **Aplicar** valida, nesta ordem: `O mês inicial precisa vir antes do mês final.` e `Escolha um período até <mês atual por extenso> de <ano>.` (ex.: "Escolha um período até novembro de 2026."). O mesmo mês em De e Até é válido. O erro aparece num `Alert` no fim da janela e some ao mudar a seleção. Com sucesso, chama `onChange` e fecha.
 - **Cancelar**, `Esc`, "×" ou clique fora fecham sem mudar nada. O foco volta para o botão do período.
 
-As regras ficam em `features/period/utils/period.js` (`PERIOD_PRESETS`, `formatPeriod`, `monthsInPeriod`, `validatePeriod`, `readPeriod`), como funções puras.
+As regras ficam em `features/period/utils/period.js` (`PERIOD_PRESETS`, `formatPeriod`, `formatPeriodLong`, `monthsInPeriod`, `periodMonthKeys`, `periodSearch`, `validatePeriod`, `readPeriod`), como funções puras.
 
 ### Extrato (`/extrato`)
 
@@ -277,7 +287,7 @@ A `StatementPage` (`features/statement`) lista os lançamentos de um período, c
 
 Exemplo: `/extrato?de=2026-09&ate=2026-11&tipo=OUT&busca=som`. Com `de`/`ate` válidos, o período da URL também vira o período compartilhado ([ADR 0010](adr/0010-periodo-compartilhado-e-url-do-extrato.md)).
 
-**Cabeçalho.** Breadcrumb "Dashboard › Extrato" (`Breadcrumb`, em `components/ui`): "Dashboard" é link para `/` e "Extrato" é o `h1`. No mobile, o breadcrumb mostra só os dois últimos níveis (aqui, os dois). À direita, no desktop, e empilhadas em grade no mobile (período na linha inteira, depois "Gerar relatório" e "Novo lançamento"): o `PeriodButton`, "Gerar relatório" (link para `/relatorio`) e "Novo lançamento" (abre o modal).
+**Cabeçalho.** Breadcrumb "Dashboard › Extrato" (`Breadcrumb`, em `components/ui`): "Dashboard" é link para `/` e "Extrato" é o `h1`. No mobile, o breadcrumb mostra só os dois últimos níveis (aqui, os dois). À direita, no desktop, e empilhadas em grade no mobile (período na linha inteira, depois "Gerar relatório" e "Novo lançamento"): o `PeriodButton`, "Gerar relatório" (link para `/relatorio?de=…&ate=…` com o período da tela) e "Novo lançamento" (abre o modal).
 
 **Totais** (`StatementTotals`): Entradas (`+`, verde, `period.inCents`, inclui `CANTINA`), Saídas (`−`, vermelho, `period.outCents`) e Saldo final (`period.closingBalanceCents`), do `GET /transactions/summary` do período. Não mudam com a busca nem com o filtro de tipo. No mobile, Entradas e Saídas lado a lado e Saldo final na linha de baixo.
 
@@ -288,6 +298,48 @@ Exemplo: `/extrato?de=2026-09&ate=2026-11&tipo=OUT&busca=som`. Com `de`/`ate` v�
 **Vazio.** `Nenhum lançamento nesse período.` ou, com busca, `Nenhum lançamento encontrado para "<termo>" nesse período.`
 
 **Carregando, recarregando e erro**, no mesmo padrão do [dashboard](#dashboard-): placeholders (`Skeleton`) nos totais e na lista enquanto a primeira busca de um período, tipo ou busca não volta, com `aria-busy`; um `Alert` "Não foi possível carregar o extrato." com "Tentar novamente" se o resumo ou a lista falharem. Trocar período, tipo ou busca mostra os placeholders de novo (a lista antiga não fica na tela com o filtro novo). Quando o `version` muda (lançamento criado, editado, excluído ou desfeito), a tela refaz o resumo e as páginas já carregadas, sem placeholders, mantendo quantos itens estavam na tela. Respostas de buscas antigas são descartadas.
+
+### Relatório (`/relatorio`)
+
+A `ReportPage` (`features/report`) mostra o fechamento de um período, com o mês a mês e os lançamentos, pronta para imprimir ou salvar em PDF pelo navegador. Chega-se a ela pelo "Gerar relatório" do Extrato e do card Fechamento e pelo item "Relatório" da navegação (escondido abaixo de 900px), sempre com o período atual na URL.
+
+**URL.** Só o período (`usePeriodSearchParams`, mesma regra do Extrato):
+
+| Parâmetro | Valores | Padrão |
+|---|---|---|
+| `de`, `ate` | Meses `AAAA-MM`, com as mesmas regras do [Extrato](#extrato-extrato). Fora disso, são trocados pelo período compartilhado | Período compartilhado, escrito na URL ao abrir |
+
+Exemplo: `/relatorio?de=2026-09&ate=2026-11`. Trocar o período pelo seletor atualiza o provider, a URL e refaz as buscas.
+
+**Cabeçalho.** Breadcrumb "Dashboard › Relatório · Set 2026 – Nov 2026" (o `h1` é "Relatório" com o período em cinza). Ações: "Alterar período" (`PeriodButton` com `label`, abre o [seletor](#seletor-de-período)) e "Imprimir / PDF" (`window.print()`, desabilitado até os dados chegarem). No mobile, as duas ações ficam lado a lado.
+
+**Dados** (`useReportData`), buscados juntos e refeitos quando o período, o `version` ou o "Tentar novamente" mudam:
+
+| Chamada | Alimenta |
+|---|---|
+| `GET /transactions/summary?from=<de>&to=<até>` | Indicadores (`toClosing`) e mês a mês (`months`) |
+| `GET /transactions?from=<de>&to=<até>&size=200&page=0,1,…` | Lançamentos. `listAllTransactions` pede as páginas em sequência, de 200 em 200 (o máximo da API), até uma página vir com menos de 200 itens ou chegar em `totalPages`; os repetidos são removidos por `id` (`uniqueById`) |
+
+**Conteúdo.** Os cálculos ficam em `features/report/utils/report.js` (funções puras); os componentes recebem os valores prontos.
+
+| Bloco | Regra |
+|---|---|
+| Indicadores (`ReportIndicators`) | Saldo inicial (`period.openingBalanceCents`) · Entradas (`+`, verde, `inCents`, inclui `CANTINA`) · Saídas (`−`, vermelho, `outCents`) · Saldo final (`closingBalanceCents`). Quatro colunas a partir de 900px e na impressão; 2×2 abaixo disso |
+| Mês a mês (`ReportMonthly`) | Uma linha por mês do período, de `de` a `ate` (`buildMonthRows` sobre `periodMonthKeys`), com Mês ("Setembro 2026") · Entradas · Saídas · Resultado · Saldo no fim. Os valores vêm de `months` do resumo; um mês que não viesse na resposta sai zerado, com o saldo do mês anterior (a API já manda todos). Resultado com sinal e cor (`+` verde, `−` vermelho; zero sem sinal). Números à direita, com `tabular-nums`. Abaixo de 900px, vira cartões: o mês na primeira linha e os quatro valores em duas colunas, cada um com o rótulo acima |
+| Lançamentos do período (N) (`ReportTransactions`) | Tabela Data · Descrição · Valor (com sinal e cor), ordenada por data desc e, no empate, criado por último primeiro (`sortByDateDesc`). N é a quantidade listada. No rodapé, "Total de entradas" e "Total de saídas", somados dos lançamentos listados (`sumTransactions`): batem com os indicadores. Abaixo de 900px, a coluna Data some e a data vai para baixo da descrição. As linhas não são clicáveis. Vazio: `Nenhum lançamento nesse período.` |
+
+**Carregando, recarregando e erro**, no padrão do [Extrato](#extrato-extrato): placeholders (`Skeleton`) nos indicadores, uma linha de placeholder por mês do período e 6 linhas de lançamentos, com `aria-busy`; um `Alert` "Não foi possível carregar o relatório." com "Tentar novamente" se o resumo ou alguma página falharem. Trocar o período mostra os placeholders de novo; uma recarga pelo `version` mantém os valores na tela. Respostas de buscas antigas são descartadas.
+
+#### Impressão
+
+A impressão usa o próprio navegador (Ctrl+P ou "Imprimir / PDF", e "Salvar como PDF" para gerar o arquivo). Não há PDF gerado pelo servidor.
+
+- **Só na impressão**: o título "Relatório do caixa · setembro de 2026 a novembro de 2026" (`reportTitle`, com `formatPeriodLong`; um mês só: "Relatório do caixa · novembro de 2026") e a linha "Gerado em 28/12/2026" (`generatedOnText`, com `todayISO()`, fuso `America/Sao_Paulo`). A data é atualizada no evento `beforeprint`, para não sair a do dia em que a tela foi aberta.
+- **Escondidos** (`print:hidden`): header (`AppHeader`), navegação (`MainNav`), região dos toasts, overlay do `Modal`, o cabeçalho da tela (breadcrumb e botões) e o alerta de erro.
+- **Sem altura fixa nem rolagem interna**: o `AppLayout` troca, na impressão, o `h-screen`/`overflow-hidden` do desktop e o `overflow-y-auto` do `<main>` por altura automática e `overflow: visible`, e tira os paddings e o fundo cinza. Assim o conteúdo inteiro vai para o papel, em quantas páginas precisar.
+- **Tabelas**: na impressão, o mês a mês sai sempre como tabela (nunca como cartões) e os lançamentos sempre com a coluna Data, mesmo com a página mais estreita que 900px (A4 em retrato tem cerca de 720px úteis). As classes `print:` vêm depois das de breakpoint no CSS gerado, então ganham delas.
+- **CSS global** (`src/styles/index.css`): dentro de `@media print`, fundo do `body` branco, `thead { display: table-header-group }` (o cabeçalho da tabela se repete a cada página), `tr, li { break-inside: avoid }` (linhas não quebram ao meio) e `h2 { break-after: avoid }` (título de seção não fica sozinho no fim da página); fora dele, `@page { margin: 14mm 12mm }`. O rodapé de totais dos lançamentos usa `display: table-row-group` na impressão, para sair só no fim, e não em toda página.
+- **Preto e branco**: entradas, saídas e resultados coloridos sempre levam o sinal (`+` ou `−`), e os indicadores ganham borda na impressão, sem depender de fundo.
 
 ### Detalhe do lançamento
 
@@ -343,6 +395,12 @@ Do #32, apontadas no PR, no code review e no QA e aceitas para o merge:
 - A busca não tem limite de tamanho: nem o campo (sem `maxLength`) nem o `busca` da URL são cortados, e o texto vai inteiro para o `q` da API, que também não limita. Como a descrição tem no máximo 120 caracteres, uma busca mais longa que isso (sem contar espaços repetidos, que a API junta) não encontra nenhum lançamento. Com um link de busca muito longa (no QA, 30.000 caracteres), o nginx do front no Docker responde `414 Request-URI Too Large` ao carregar a página, e a tela fica em branco; com 7.000 caracteres, a tela funciona.
 - No seletor de período, atalhos que dão o mesmo período ficam pretos ao mesmo tempo (por exemplo, "Últimos 12 meses" e "Este ano" em dezembro; ver [Seletor de período](#seletor-de-período)). É só visual: o período aplicado é o mesmo.
 
+Da issue #17 (Relatório):
+
+- A lista de lançamentos é buscada página a página, sem um retrato único do banco. Se alguém criar ou excluir um lançamento do período entre uma página e outra, um item pode se repetir (é removido por `id`) ou ficar de fora, e o resumo pode não bater com a lista até a próxima busca. Lançamentos criados pelo próprio front sobem o `version` e refazem tudo.
+- Períodos longos com muitos lançamentos fazem várias chamadas em sequência (uma a cada 200) antes de mostrar a tela, e todas as linhas ficam no DOM, sem paginação na tela.
+- A impressão depende do navegador: margens, cabeçalho e rodapé do navegador (data, URL e número da página) e "Gráficos de plano de fundo" seguem o que estiver marcado na janela de impressão. Só o Chrome/Edge foram conferidos.
+
 ## Dados da área logada
 
 Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a tela da Cantina existirem ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
@@ -359,6 +417,7 @@ Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a
 | `updateTransaction(id, data)` | `PUT /transactions/{id}`, mesmo corpo |
 | `deleteTransaction(id)` | `DELETE /transactions/{id}` (`204`, devolve `null`) |
 | `getSummary(from, to)` | `GET /transactions/summary?from=&to=` (meses `AAAA-MM`) |
+| `listAllTransactions(params)` | Várias `GET /transactions` com `size=200` e `page=0, 1, …` até acabar; devolve todos os itens (usada pelo Relatório) |
 
 Hoje o front usa todas, exceto `getTransaction` (o detalhe usa os dados da linha clicada).
 
@@ -371,7 +430,7 @@ O `TransactionsProvider` não guarda lista nem cache. Ele expõe, pelo `useTrans
 | `update(id, data)` | Chama `updateTransaction`, sobe o `version` e devolve o lançamento atualizado |
 | `remove(id)` | Chama `deleteTransaction` e sobe o `version` |
 
-Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (`useDashboardData` e `useStatementData`). Se `create`, `update` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca: ao recarregar a página, ao voltar para a tela (o dashboard busca de novo ao montar) ou depois de uma ação no próprio front.
+Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (`useDashboardData`, `useStatementData` e `useReportData`). Se `create`, `update` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca: ao recarregar a página, ao voltar para a tela (o dashboard busca de novo ao montar) ou depois de uma ação no próprio front.
 
 Modelo de um lançamento, com valores em **centavos inteiros** (a conversão para reais só acontece na exibição):
 
@@ -418,7 +477,7 @@ O `ToastProvider` (`components/ui/toast`) fica no `AppLayout` e expõe `useToast
 - Mostra um toast por vez. Um `show` novo substitui o atual.
 - Some sozinho depois de 4s, ou 7s quando tem ação. Com o mouse ou o foco em cima, o tempo pausa; quando os dois saem, ele some em 3s.
 - Se o foco está no toast quando ele some ou é substituído (por exemplo, "Desfazer" ou "×"), o foco volta ao elemento que estava focado antes de entrar no toast ou, sem ele, ao `<main>` (que tem `tabIndex={-1}`). Nunca fica no `body`.
-- Fica no canto inferior direito no desktop e ocupa a largura, acima da barra de navegação, no mobile. Fica abaixo da camada do modal, para não cobrir o formulário.
+- Fica no canto inferior direito no desktop e ocupa a largura, acima da barra de navegação, no mobile. Fica abaixo da camada do modal, para não cobrir o formulário. Não aparece na impressão.
 - O container tem `role="status"` e `aria-live="polite"`. O botão "×" tem `aria-label="Fechar aviso"`.
 
 ## Estilo
@@ -435,7 +494,7 @@ O Tailwind é importado em `src/styles/index.css`, que também define os tokens 
 | Breakpoint | `--breakpoint-desktop` (900px): layout de desktop da área logada | `desktop:flex-row`, `max-desktop:hidden` |
 | Animação | `--animate-toast-in` (entrada do toast) | `motion-safe:animate-toast-in` |
 
-Use os tokens em vez de cores e medidas soltas: cor nova vira token novo. Os tokens usados pelo login não mudam. O mesmo arquivo define o estilo base do `body` e o contorno de foco (`:focus-visible`) de botões, campos e links.
+Use os tokens em vez de cores e medidas soltas: cor nova vira token novo. Os tokens usados pelo login não mudam. O mesmo arquivo define o estilo base do `body`, o contorno de foco (`:focus-visible`) de botões, campos e links e as regras globais de impressão (ver [Impressão](#impressão)). Ajustes de impressão de uma tela usam a variante `print:` do Tailwind nas classes.
 
 A fonte Inter é carregada do Google Fonts no `index.html`. O favicon (`public/favicon.svg`) é o símbolo da UMADJO.
 
@@ -467,12 +526,13 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12, do #30 e do #32 e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12, do #30, do #32 e da issue #17 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
 - Fiados reais (a API da Cantina ainda não existe; ver [Fiados (mock)](#fiados-mock)) e comprovante dos lançamentos (o campo fica oculto no modal).
-- Telas de Tabelas, Cantina, Relatório, Configurações e Minha conta (hoje são a `ComingSoonPage`). "Gerar relatório" e "Abrir cantina" levam para essas páginas.
+- Telas de Tabelas, Cantina, Configurações e Minha conta (hoje são a `ComingSoonPage`). "Abrir cantina" leva para a da Cantina.
+- Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
 - Comprovante no detalhe do lançamento (ver, baixar, anexar): a seção mostra sempre "Sem comprovante anexado.".
 - Tema escuro.
 - Testes automatizados. A verificação do front é o lint e o build ([Testes e CI](testing-and-ci.md#web)).

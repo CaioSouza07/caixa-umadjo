@@ -4,6 +4,7 @@ import Button from '../../../components/ui/Button.jsx'
 import Skeleton from '../../../components/ui/Skeleton.jsx'
 import { formatBRL } from '../../../lib/format.js'
 import PeriodButton from '../../period/components/PeriodButton.jsx'
+import { reportLink } from '../../report/utils/report.js'
 import Panel from './Panel.jsx'
 
 function Row({ label, loading, children, className = '' }) {
@@ -45,7 +46,7 @@ export default function ClosingCard({ period, onPeriodChange, closing }) {
       </dl>
       <Button
         as={Link}
-        to="/relatorio"
+        to={reportLink(period)}
         variant="secondary"
         size="sm"
         className="self-end no-underline"

@@ -6,6 +6,7 @@ import Breadcrumb from '../../../components/ui/Breadcrumb.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import PeriodButton from '../../period/components/PeriodButton.jsx'
 import { formatPeriod } from '../../period/utils/period.js'
+import { reportLink } from '../../report/utils/report.js'
 import { useTransactionDetails } from '../../transactions/hooks/useTransactionDetails.js'
 import { useTransactionFormModal } from '../../transactions/hooks/useTransactionFormModal.js'
 import StatementFilters from '../components/StatementFilters.jsx'
@@ -54,7 +55,7 @@ export default function StatementPage() {
           />
           <Button
             as={Link}
-            to="/relatorio"
+            to={reportLink(period)}
             variant="secondary"
             size="sm"
             className={`no-underline ${ACTION_CLASS}`}

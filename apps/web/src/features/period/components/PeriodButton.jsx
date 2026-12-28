@@ -7,14 +7,17 @@ import PeriodPickerModal from './PeriodPickerModal.jsx'
 const CHIP_CLASS =
   'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-card px-3 text-xs whitespace-nowrap text-ink hover:bg-chip max-desktop:min-h-11'
 
-export default function PeriodButton({ value, onChange, variant = 'chip', className = '' }) {
+export default function PeriodButton({ value, onChange, variant = 'chip', label, className = '' }) {
   const [open, setOpen] = useState(false)
-  const label = formatPeriod(value)
 
   const content = (
     <>
-      <span className="sr-only">Período: </span>
-      {label}
+      {label ?? (
+        <>
+          <span className="sr-only">Período: </span>
+          {formatPeriod(value)}
+        </>
+      )}
       <ChevronDown size={variant === 'chip' ? 14 : 16} aria-hidden="true" />
     </>
   )

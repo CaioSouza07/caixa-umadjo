@@ -1,5 +1,7 @@
 import { ChartColumn, LayoutDashboard, Plus, ReceiptText, Store, Table2 } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { usePeriod } from '../../features/period/hooks/usePeriod.js'
+import { REPORT_PATH, reportLink } from '../../features/report/utils/report.js'
 import { useTransactionFormModal } from '../../features/transactions/hooks/useTransactionFormModal.js'
 
 const LINKS_BEFORE = [
@@ -10,16 +12,16 @@ const LINKS_BEFORE = [
 const LINKS_AFTER = [
   { to: '/tabelas', label: 'Tabelas', Icon: Table2 },
   { to: '/cantina', label: 'Cantina', Icon: Store },
-  { to: '/relatorio', label: 'Relatório', Icon: ChartColumn, hideOnMobile: true },
+  { to: REPORT_PATH, label: 'Relatório', Icon: ChartColumn, hideOnMobile: true },
 ]
 
 const itemBase =
   'flex h-14 w-16 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors desktop:h-13 desktop:w-15'
 
-function NavItem({ to, label, Icon, hideOnMobile }) {
+function NavItem({ to, link, label, Icon, hideOnMobile }) {
   return (
     <NavLink
-      to={to}
+      to={link ?? to}
       end={to === '/'}
       className={({ isActive }) =>
         `${itemBase} ${isActive ? 'bg-brand text-on-brand' : 'text-ink hover:bg-chip'} ${
@@ -35,11 +37,12 @@ function NavItem({ to, label, Icon, hideOnMobile }) {
 
 export default function MainNav() {
   const { openNewTransaction } = useTransactionFormModal()
+  const { period } = usePeriod()
 
   return (
     <nav
       aria-label="Menu principal"
-      className="z-20 box-border flex bg-card max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:items-end max-desktop:justify-around max-desktop:rounded-t-3xl max-desktop:px-2 max-desktop:pt-2 max-desktop:pb-[calc(10px+env(safe-area-inset-bottom))] max-desktop:shadow-nav desktop:flex-col desktop:items-center desktop:gap-1 desktop:self-start desktop:rounded-3xl desktop:p-2"
+      className="z-20 box-border flex bg-card max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:items-end max-desktop:justify-around max-desktop:rounded-t-3xl max-desktop:px-2 max-desktop:pt-2 max-desktop:pb-[calc(10px+env(safe-area-inset-bottom))] max-desktop:shadow-nav print:hidden desktop:flex-col desktop:items-center desktop:gap-1 desktop:self-start desktop:rounded-3xl desktop:p-2"
     >
       {LINKS_BEFORE.map((link) => (
         <NavItem key={link.to} {...link} />
@@ -55,7 +58,11 @@ export default function MainNav() {
         <span className="text-[10px] leading-3 font-semibold max-desktop:hidden">Novo</span>
       </button>
       {LINKS_AFTER.map((link) => (
-        <NavItem key={link.to} {...link} />
+        <NavItem
+          key={link.to}
+          {...link}
+          link={link.to === REPORT_PATH ? reportLink(period) : undefined}
+        />
       ))}
     </nav>
   )

@@ -14,14 +14,14 @@ export default function AppLayout() {
         <PeriodProvider>
           <TransactionFormProvider>
             <TransactionDetailsProvider>
-              <div className="box-border min-h-screen bg-frame pb-[calc(104px+env(safe-area-inset-bottom))] desktop:h-screen desktop:overflow-hidden desktop:bg-page desktop:p-3">
-                <div className="box-border flex flex-col gap-4 bg-frame p-4 desktop:h-full desktop:rounded-card desktop:px-5">
+              <div className="box-border min-h-screen bg-frame pb-[calc(104px+env(safe-area-inset-bottom))] desktop:h-screen desktop:overflow-hidden desktop:bg-page desktop:p-3 print:h-auto print:min-h-0 print:overflow-visible print:bg-card print:p-0">
+                <div className="box-border flex flex-col gap-4 bg-frame p-4 desktop:h-full desktop:rounded-card desktop:px-5 print:h-auto print:rounded-none print:bg-card print:p-0">
                   <AppHeader />
-                  <div className="flex flex-col gap-4 desktop:min-h-0 desktop:flex-1 desktop:flex-row">
+                  <div className="flex flex-col gap-4 desktop:min-h-0 desktop:flex-1 desktop:flex-row print:block">
                     <MainNav />
                     <main
                       tabIndex={-1}
-                      className="flex min-w-0 outline-none flex-1 flex-col gap-4 desktop:min-h-0 desktop:overflow-x-hidden desktop:overflow-y-auto desktop:pr-1"
+                      className="flex min-w-0 outline-none flex-1 flex-col gap-4 desktop:min-h-0 desktop:overflow-x-hidden desktop:overflow-y-auto desktop:pr-1 print:block print:overflow-visible print:p-0"
                     >
                       <Outlet />
                     </main>

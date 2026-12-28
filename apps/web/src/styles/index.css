@@ -75,4 +75,27 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+
+  @media print {
+    body {
+      background: var(--color-card);
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr,
+    li {
+      break-inside: avoid;
+    }
+
+    h2 {
+      break-after: avoid;
+    }
+  }
+}
+
+@page {
+  margin: 14mm 12mm;
 }

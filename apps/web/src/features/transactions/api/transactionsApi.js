@@ -40,3 +40,14 @@ export function deleteTransaction(id) {
 export function getSummary(from, to) {
   return http(`/transactions/summary${queryString({ from, to })}`)
 }
+
+export const MAX_PAGE_SIZE = 200
+
+export async function listAllTransactions(params) {
+  const items = []
+  for (let page = 0; ; page += 1) {
+    const response = await listTransactions({ ...params, page, size: MAX_PAGE_SIZE })
+    items.push(...response.items)
+    if (response.items.length < MAX_PAGE_SIZE || page + 1 >= response.totalPages) return items
+  }
+}

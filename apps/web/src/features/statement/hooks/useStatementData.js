@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSummary, listTransactions } from '../../transactions/api/transactionsApi.js'
 import { useTransactions } from '../../transactions/hooks/useTransactions.js'
+import { uniqueById } from '../../transactions/utils/transaction.js'
 
 export const PAGE_SIZE = 50
 
 const IDLE_MORE = { key: null, loading: false, error: false }
-
-function uniqueById(items) {
-  const seen = new Set()
-  return items.filter((item) => {
-    if (seen.has(item.id)) return false
-    seen.add(item.id)
-    return true
-  })
-}
 
 export function useStatementData({ from, to, type, q }) {
   const { version } = useTransactions()
