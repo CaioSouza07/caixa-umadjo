@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #16 trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão.
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão.
 
 ## Stack
 
@@ -255,7 +255,7 @@ O Extrato e o card Fechamento do dashboard usam o mesmo período: trocar numa te
 
 `PeriodButton` (`features/period/components`) é o botão com a etiqueta do período ("Nov 2026" ou "Set 2026 – Nov 2026", com chevron; leitor de tela ouve "Período: …"). Ele recebe `value` e `onChange` e abre o `PeriodPickerModal` (o `Modal` genérico, título "Escolher período"). Tem duas aparências: `chip` (pílula pequena, no Fechamento) e `button` (botão secundário com ícone de calendário, no Extrato).
 
-- **Atalhos** em pílulas (`Pill`, com `aria-pressed`): Este mês · Mês passado · Últimos 3 meses · Últimos 6 meses · Últimos 12 meses · Este ano. "Últimos N meses" termina no mês atual. O atalho que corresponde à seleção fica preto; em janeiro, "Este mês" e "Este ano" são o mesmo período e ficam os dois pretos. Escolher um atalho só muda a seleção; vale ao aplicar.
+- **Atalhos** em pílulas (`Pill`, com `aria-pressed`): Este mês · Mês passado · Últimos 3 meses · Últimos 6 meses · Últimos 12 meses · Este ano. "Últimos N meses" termina no mês atual. O atalho que corresponde à seleção fica preto. Quando dois atalhos dão o mesmo período, os dois ficam pretos: "Este ano" coincide com "Este mês" em janeiro, com "Últimos 3 meses" em março, com "Últimos 6 meses" em junho e com "Últimos 12 meses" em dezembro. Escolher um atalho só muda a seleção; vale ao aplicar.
 - **De** e **Até**: dois pares de selects (mês por extenso e ano), com nomes acessíveis "Mês inicial", "Ano inicial", "Mês final" e "Ano final". Anos: do atual até 2 anos atrás. Todos os meses aparecem em todos os anos; meses futuros são barrados na validação.
 - **Texto ao vivo** (`aria-live="polite"`): "Selecionado: Set 2026 – Nov 2026 (3 meses)" ou "(1 mês)". Com o mês inicial depois do final, sem a contagem.
 - **Aplicar** valida, nesta ordem: `O mês inicial precisa vir antes do mês final.` e `Escolha um período até <mês atual por extenso> de <ano>.` (ex.: "Escolha um período até novembro de 2026."). O mesmo mês em De e Até é válido. O erro aparece num `Alert` no fim da janela e some ao mudar a seleção. Com sucesso, chama `onChange` e fecha.
@@ -273,7 +273,7 @@ A `StatementPage` (`features/statement`) lista os lançamentos de um período, c
 |---|---|---|
 | `de`, `ate` | Meses `AAAA-MM`. Só valem juntos e se o seletor aceitaria o período: `de` a partir de janeiro de dois anos atrás, `de` ≤ `ate` e `ate` até o mês atual. Fora disso, são trocados pelo período compartilhado | Período compartilhado, escrito na URL ao abrir |
 | `tipo` | `IN`, `OUT` ou `CANTINA`. Outro valor é ignorado (Todos) | Todos (sem parâmetro) |
-| `busca` | Texto da busca, sem espaços nas pontas | Sem busca |
+| `busca` | Texto da busca, sem espaços nas pontas e sem limite de tamanho | Sem busca |
 
 Exemplo: `/extrato?de=2026-09&ate=2026-11&tipo=OUT&busca=som`. Com `de`/`ate` válidos, o período da URL também vira o período compartilhado ([ADR 0010](adr/0010-periodo-compartilhado-e-url-do-extrato.md)).
 
@@ -331,7 +331,7 @@ Do #30, apontadas no code review e no QA e aceitas para o merge:
 - Valor acima de R$ 90.071.992.547.409,91 (o maior inteiro seguro do JavaScript, em centavos; por exemplo, `99999999999999999999,99`) é recusado na tela com "Informe um valor maior que zero, por exemplo 25,00.", que não explica o problema: o `parseDecimalBR` devolve `null` nesse caso. Nada é enviado. Entre R$ 9.999.999,99 e esse valor, o lançamento chega à API e a mensagem dela ("O valor máximo é R$ 9.999.999,99.") aparece no campo.
 - O resumo e a lista dos últimos lançamentos são buscados juntos: se só a lista falhar, o painel todo entra em erro. Se o `POST` der certo e a recarga seguinte falhar, o toast diz "registrada", o alerta aparece e os valores antigos ficam na tela até o "Tentar novamente".
 
-Do #16:
+Do #32, apontadas no PR, no code review e no QA e aceitas para o merge:
 
 - O seletor de período só oferece os anos do atual até 2 anos atrás, então períodos mais antigos (que a API aceita, até 36 meses) não podem ser escolhidos nem abertos por link: um link com `de` mais antigo cai no período compartilhado sem aviso.
 - O período compartilhado não fica na URL do dashboard nem no `localStorage`: recarregar o dashboard volta o Fechamento para o mês atual.
@@ -339,6 +339,9 @@ Do #16:
 - O detalhe mostra os dados da linha clicada, sem buscar o lançamento de novo. Uma mudança feita em outra aba só aparece ao recarregar a lista; editar ou excluir um lançamento que mudou de origem nesse meio-tempo responde `409`, mostrado na janela.
 - O "Desfazer" da exclusão recria o lançamento com outro `id` e um `createdAt` novo: entre lançamentos da mesma data, ele passa a aparecer primeiro na lista.
 - Se a página seguinte do "Carregar mais" e uma recarga pelo `version` acontecerem ao mesmo tempo, a resposta do "Carregar mais" é descartada e é preciso clicar de novo.
+- O campo de busca do Extrato só lê `busca` da URL ao abrir a tela. Se a URL mudar com o Extrato aberto, o campo não acompanha. Exemplo: em `/extrato?tipo=OUT&busca=aluguel`, clicar em "Extrato" no menu leva a `/extrato` sem parâmetros; o período se mantém (vem do período compartilhado) e o tipo volta para Todos, mas o campo continua com "aluguel" e grava a busca de novo na URL. O resultado é `?busca=aluguel&de=…&ate=…`: a busca fica e o tipo, não.
+- A busca não tem limite de tamanho: nem o campo (sem `maxLength`) nem o `busca` da URL são cortados, e o texto vai inteiro para o `q` da API, que também não limita. Como a descrição tem no máximo 120 caracteres, uma busca mais longa que isso (sem contar espaços repetidos, que a API junta) não encontra nenhum lançamento. Com um link de busca muito longa (no QA, 30.000 caracteres), o nginx do front no Docker responde `414 Request-URI Too Large` ao carregar a página, e a tela fica em branco; com 7.000 caracteres, a tela funciona.
+- No seletor de período, atalhos que dão o mesmo período ficam pretos ao mesmo tempo (por exemplo, "Últimos 12 meses" e "Este ano" em dezembro; ver [Seletor de período](#seletor-de-período)). É só visual: o período aplicado é o mesmo.
 
 ## Dados da área logada
 
@@ -464,7 +467,7 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12, do #30 e do #16 e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12, do #30 e do #32 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).

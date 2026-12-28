@@ -19,7 +19,7 @@ flowchart LR
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
 ```
 
-Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard e modal "Novo lançamento". O dashboard e o modal usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Fiados (cantina) ainda não existem na API: no front, são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
+Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard, Extrato (período, tipo e busca na URL), seletor de período compartilhado, detalhe do lançamento (editar e excluir, com desfazer) e modal de lançamento. Essas telas usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Fiados (cantina) ainda não existem na API: no front, são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
 
 ## API
 
