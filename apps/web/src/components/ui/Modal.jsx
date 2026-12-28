@@ -13,7 +13,15 @@ function focusableIn(container) {
   )
 }
 
-export default function Modal({ title, onClose, footer, dismissible = true, children }) {
+export default function Modal({
+  title,
+  icon,
+  subtitle,
+  onClose,
+  footer,
+  dismissible = true,
+  children,
+}) {
   const titleId = useId()
   const dialogRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -103,9 +111,15 @@ export default function Modal({ title, onClose, footer, dismissible = true, chil
             className="-mt-2 h-1 w-10 shrink-0 self-center rounded-full bg-line desktop:hidden"
           />
           <div className="flex items-center justify-between gap-3">
-            <h2 id={titleId} className="m-0 text-xl leading-7 font-semibold">
-              {title}
-            </h2>
+            <div className="flex min-w-0 items-center gap-3">
+              {icon}
+              <div className="flex min-w-0 flex-col">
+                <h2 id={titleId} className="m-0 text-xl leading-7 font-semibold break-words">
+                  {title}
+                </h2>
+                {subtitle && <p className="m-0 text-[13px] text-ink-muted">{subtitle}</p>}
+              </div>
+            </div>
             <button
               type="button"
               onClick={onClose}

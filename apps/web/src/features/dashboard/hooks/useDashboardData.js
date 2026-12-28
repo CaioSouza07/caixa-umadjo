@@ -1,23 +1,39 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getSummary, listTransactions } from '../../transactions/api/transactionsApi.js'
 import { useTransactions } from '../../transactions/hooks/useTransactions.js'
-import { toDashboardSummary } from '../../transactions/utils/summary.js'
+import { toClosing, toDashboardSummary } from '../../transactions/utils/summary.js'
 
 export const RECENT_LIMIT = 5
 
-export function useDashboardData(period) {
+export function closingKey({ from, to }) {
+  return `${from}|${to}`
+}
+
+export function useDashboardData(month, closingPeriod) {
   const { version } = useTransactions()
   const [state, setState] = useState({ data: null, loading: true, error: false, retrying: false })
   const [attempt, setAttempt] = useState(0)
+  const { from, to } = closingPeriod
 
   useEffect(() => {
     let active = true
+    const sameAsMonth = from === month && to === month
 
-    Promise.all([getSummary(period, period), listTransactions({ size: RECENT_LIMIT })])
-      .then(([summary, recent]) => {
+    Promise.all([
+      getSummary(month, month),
+      listTransactions({ size: RECENT_LIMIT }),
+      sameAsMonth ? null : getSummary(from, to),
+    ])
+      .then(([summary, recent, periodSummary]) => {
         if (!active) return
+        const dashboard = toDashboardSummary(summary)
         setState({
-          data: { ...toDashboardSummary(summary), recent: recent.items },
+          data: {
+            ...dashboard,
+            closing: periodSummary ? toClosing(periodSummary) : dashboard.closing,
+            closingKey: closingKey({ from, to }),
+            recent: recent.items,
+          },
           loading: false,
           error: false,
           retrying: false,
@@ -31,7 +47,7 @@ export function useDashboardData(period) {
     return () => {
       active = false
     }
-  }, [period, version, attempt])
+  }, [month, from, to, version, attempt])
 
   const retry = useCallback(() => {
     setState((current) => ({ ...current, loading: current.data == null, retrying: true }))

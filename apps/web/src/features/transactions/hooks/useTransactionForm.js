@@ -3,35 +3,69 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useToast } from '../../../components/ui/toast/useToast.js'
 import { todayISO } from '../../../lib/date.js'
-import { formatBRL } from '../../../lib/format.js'
+import { formatBRL, formatDecimalBR } from '../../../lib/format.js'
 import { transactionSchema } from '../schemas/transactionSchema.js'
 import { mapApiError } from '../utils/formErrors.js'
+import { singleUseAction, toTransactionData } from '../utils/transaction.js'
 import { useTransactions } from './useTransactions.js'
 
-export function useTransactionForm({ onSaved }) {
-  const { create, remove } = useTransactions()
+function defaultValues(transaction) {
+  if (!transaction) return { type: 'IN', amount: '', description: '', date: todayISO() }
+  return {
+    type: transaction.type,
+    amount: formatDecimalBR(transaction.amountCents),
+    description: transaction.description,
+    date: transaction.date,
+  }
+}
+
+export function useTransactionForm({ transaction, onSaved }) {
+  const { create, update, remove } = useTransactions()
   const { show } = useToast()
   const [formError, setFormError] = useState('')
+  const editing = Boolean(transaction)
 
   const { register, control, handleSubmit, setError, setFocus, formState } = useForm({
     resolver: zodResolver(transactionSchema),
-    defaultValues: { type: 'IN', amount: '', description: '', date: todayISO() },
+    defaultValues: defaultValues(transaction),
   })
 
-  const undo = async (id) => {
+  const undo = async (action, message) => {
     try {
-      await remove(id)
-      show({ message: 'Lançamento desfeito.', variant: 'neutral' })
+      await action()
+      show({ message, variant: 'neutral' })
     } catch {
       show({ message: 'Não foi possível desfazer.', variant: 'error' })
     }
   }
 
+  const save = (data) => (editing ? update(transaction.id, data) : create(data))
+
+  const notify = (saved, data) => {
+    if (editing) {
+      const previous = toTransactionData(transaction)
+      show({
+        message: 'Lançamento atualizado.',
+        variant: 'success',
+        action: singleUseAction('Desfazer', () =>
+          undo(() => update(transaction.id, previous), 'Alteração desfeita.'),
+        ),
+      })
+      return
+    }
+    show({
+      message: `${data.type === 'IN' ? 'Entrada' : 'Saída'} de ${formatBRL(data.amountCents)} registrada.`,
+      variant: 'success',
+      action: singleUseAction('Desfazer', () => undo(() => remove(saved.id), 'Lançamento desfeito.')),
+    })
+  }
+
   const onSubmit = handleSubmit(async ({ type, amount, description, date }) => {
     setFormError('')
-    let created
+    const data = { date, description, type, amountCents: amount }
+    let saved
     try {
-      created = await create({ date, description, type, amountCents: amount })
+      saved = await save(data)
     } catch (error) {
       const { fieldErrors, formError: message } = mapApiError(error)
       fieldErrors.forEach(({ field, message: fieldMessage }) =>
@@ -43,19 +77,7 @@ export function useTransactionForm({ onSaved }) {
     }
 
     onSaved()
-    let undoing = false
-    show({
-      message: `${type === 'IN' ? 'Entrada' : 'Saída'} de ${formatBRL(amount)} registrada.`,
-      variant: 'success',
-      action: {
-        label: 'Desfazer',
-        onClick: () => {
-          if (undoing) return
-          undoing = true
-          undo(created.id)
-        },
-      },
-    })
+    notify(saved, data)
   })
 
   const clearFormError = () => setFormError('')
@@ -63,6 +85,7 @@ export function useTransactionForm({ onSaved }) {
   const type = useWatch({ control, name: 'type' })
 
   return {
+    editing,
     field,
     control,
     type,

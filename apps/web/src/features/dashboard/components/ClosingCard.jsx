@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import Button from '../../../components/ui/Button.jsx'
 import Skeleton from '../../../components/ui/Skeleton.jsx'
 import { formatBRL } from '../../../lib/format.js'
+import PeriodButton from '../../period/components/PeriodButton.jsx'
 import Panel from './Panel.jsx'
 
 function Row({ label, loading, children, className = '' }) {
@@ -16,16 +17,14 @@ function Row({ label, loading, children, className = '' }) {
   )
 }
 
-export default function ClosingCard({ periodLabel, closing }) {
+export default function ClosingCard({ period, onPeriodChange, closing }) {
   const loading = closing == null
 
   return (
     <Panel className="flex flex-col gap-2 px-5 py-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-base leading-[22px] font-medium">Fechamento</h2>
-        <span className="flex h-8 items-center rounded-full border border-line px-3 text-xs whitespace-nowrap">
-          {periodLabel}
-        </span>
+        <PeriodButton value={period} onChange={onPeriodChange} />
       </div>
       <dl className="m-0 flex flex-col gap-2">
         <Row label="Saldo inicial" loading={loading}>
