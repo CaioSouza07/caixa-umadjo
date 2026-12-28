@@ -184,7 +184,7 @@ A `DashboardPage` (`features/dashboard`) busca os lançamentos pelo hook `useDas
 | `GET /transactions/summary?from=<mês atual>&to=<mês atual>` | Saldo, indicadores, gráfico e fechamento (convertidos por `toDashboardSummary`, em `utils/summary.js`) |
 | `GET /transactions?size=5` (sem período) | Últimos lançamentos |
 
-O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `America/Sao_Paulo` (o mesmo da API, independente do fuso do navegador), no formato `AAAA-MM`.
+O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `America/Sao_Paulo` (o mesmo da API, independente do fuso do navegador), e vai para a chamada no formato `AAAA-MM` (`monthKey`).
 
 | Bloco | Regra |
 |---|---|
@@ -199,7 +199,7 @@ O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `Americ
 
 **Recarregando.** O hook refaz as duas chamadas quando o `version` do `TransactionsProvider` muda (ver [Lançamentos pela API](#lançamentos-pela-api)). Durante essa busca, os valores anteriores continuam na tela, sem placeholders. Uma resposta que chega depois de outra busca mais nova é descartada.
 
-**Erro.** Se alguma das chamadas falhar (API fora do ar, `500`, período recusado), aparece no topo um `Alert` "Não foi possível carregar o painel." com o botão "Tentar novamente", que refaz as chamadas. Durante a nova tentativa, o alerta continua na tela e o botão fica em carregando (spinner, `aria-busy` e `aria-disabled`, sem perder o foco; cliques e `Enter` repetidos são ignorados), e os placeholders voltam a pulsar. Se a tentativa falhar, o alerta fica e o foco continua no botão. Se der certo, o alerta sai e, se o foco estava nele (ou tinha caído no `body`), vai para o `<main>` (`tabIndex={-1}`), como no toast. Sem dados anteriores, os cards ficam com os placeholders parados enquanto o alerta está na tela; com dados anteriores (falha ao recarregar), os valores antigos continuam na tela abaixo do alerta. Um `401` desloga, como em qualquer chamada autenticada ([Sessão](#sessão)).
+**Erro.** Se alguma das chamadas falhar (API fora do ar, `500`, período recusado), aparece no topo um `Alert` "Não foi possível carregar o painel." com o botão "Tentar novamente", que refaz as chamadas. Durante a nova tentativa, o alerta continua na tela e o botão fica em carregando (spinner, `aria-busy` e `aria-disabled`, sem perder o foco; cliques e `Enter` repetidos são ignorados) e, sem dados anteriores, os placeholders voltam a pulsar. Se a tentativa falhar, o alerta fica e o foco continua no botão. Se der certo, o alerta sai e, se o foco estava nele (ou tinha caído no `body`), vai para o `<main>` (`tabIndex={-1}`), como no toast. Sem dados anteriores, os cards ficam com os placeholders parados enquanto o alerta está na tela; com dados anteriores (falha ao recarregar), os valores antigos continuam na tela abaixo do alerta. Um `401` desloga, como em qualquer chamada autenticada ([Sessão](#sessão)).
 
 No mobile, a coluna "Caixa do departamento" (saldo e últimos lançamentos) vem primeiro. Os indicadores ficam em 2 colunas, com Cantina ocupando a linha inteira, abaixo de 900px e também no desktop quando a coluna tem menos de 600px de largura útil (container query); nos outros casos, 3 colunas.
 
@@ -228,13 +228,17 @@ O campo Comprovante fica oculto até a issue de comprovantes no front, e o modal
 
 Apontadas no code review e no QA do #12 e aceitas para o merge:
 
-- O campo Valor não tem máximo no front. Acima de R$ 9.999.999,99 a API recusa e a mensagem aparece no campo; valores altos dentro do limite ainda podem estourar o card do saldo.
+- O campo Valor não tem máximo no front. Acima de R$ 9.999.999,99 a API recusa e a mensagem dela aparece no campo (exceto para valores gigantes, ver abaixo); valores altos dentro do limite ainda podem estourar o card do saldo.
 - Ao escolher "Minha conta" ou "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`.
 
-Do #30:
+Do #30, apontadas no code review e no QA e aceitas para o merge:
 
 - "Hoje" e o mês atual seguem `America/Sao_Paulo`, como a API, e não o fuso do navegador. Para quem está em outro fuso, perto da meia-noite a data padrão do modal pode ser "ontem" ou "amanhã" do relógio local, mas é sempre uma data que a API aceita.
 - O cliente HTTP não tem timeout: com a API pendurada (sem responder), o painel fica em "carregando" e o botão do modal em "Salvando…". Como o modal não fecha durante o envio, nesse caso só recarregar a página o tira da tela.
+- No celular (abaixo de 900px), com menos de 5 lançamentos, o painel pula ao terminar de carregar. Os placeholders de "Últimos lançamentos" reservam sempre 5 linhas (`RECENT_LIMIT`); com menos lançamentos, ou com "Nenhum lançamento ainda.", o bloco encolhe e, como abaixo de 900px a coluna "Caixa do departamento" vem primeiro, todo o resto da página sobe. No QA, com o banco limpo em 390px, o bloco foi de 630px para 318px. No desktop não há pulo, e com 5 lançamentos ou mais também não.
+- Depois de clicar em "Registrar entrada"/"Registrar saída", o foco vai para o `body`: o botão usa `loading` sem `keepFocusWhileLoading`, então fica `disabled` durante o envio e o navegador tira o foco dele. Com erro de campo, o foco vai para o campo; com erro geral (rede, `500`), fica no `body`, e o próximo `Tab` traz o foco de volta para o primeiro controle do modal.
+- Valor acima de R$ 90.071.992.547.409,91 (o maior inteiro seguro do JavaScript, em centavos; por exemplo, `99999999999999999999,99`) é recusado na tela com "Informe um valor maior que zero, por exemplo 25,00.", que não explica o problema: o `parseDecimalBR` devolve `null` nesse caso. Nada é enviado. Entre R$ 9.999.999,99 e esse valor, o lançamento chega à API e a mensagem dela ("O valor máximo é R$ 9.999.999,99.") aparece no campo.
+- O resumo e a lista dos últimos lançamentos são buscados juntos: se só a lista falhar, o painel todo entra em erro. Se o `POST` der certo e a recarga seguinte falhar, o toast diz "registrada", o alerta aparece e os valores antigos ficam na tela até o "Tentar novamente".
 
 ## Dados da área logada
 
@@ -263,7 +267,7 @@ O `TransactionsProvider` não guarda lista nem cache. Ele expõe, pelo `useTrans
 | `create(data)` | Chama `createTransaction`, sobe o `version` e devolve o lançamento criado |
 | `remove(id)` | Chama `deleteTransaction` e sobe o `version` |
 
-Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (o `useDashboardData` é o exemplo). Se `create` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca, ao recarregar a página ou depois de uma ação no próprio front.
+Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (o `useDashboardData` é o exemplo). Se `create` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca: ao recarregar a página, ao voltar para a tela (o dashboard busca de novo ao montar) ou depois de uma ação no próprio front.
 
 Modelo de um lançamento, com valores em **centavos inteiros** (a conversão para reais só acontece na exibição):
 
