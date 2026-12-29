@@ -8,7 +8,7 @@ import CanteensTab from '../components/CanteensTab.jsx'
 import CanteenTabs from '../components/CanteenTabs.jsx'
 import DebtorModal from '../components/DebtorModal.jsx'
 import FiadosTab from '../components/FiadosTab.jsx'
-import { useCanteenDialogs } from '../hooks/useCanteenDialogs.js'
+import { useCanteenDialogs, useShownCanteenYear } from '../hooks/useCanteenDialogs.js'
 import { useCanteens, useOpenDebtors } from '../hooks/useCanteenData.js'
 import { useFocusAfterRecovery } from '../hooks/useFocusAfterRecovery.js'
 import { canteenYears } from '../utils/canteen.js'
@@ -24,6 +24,7 @@ export default function CanteenPage() {
   const canteens = useCanteens(year)
   const debtors = useOpenDebtors()
 
+  useShownCanteenYear(year)
   useFocusAfterRecovery(tab === FIADOS_TAB ? debtors.error : canteens.error)
 
   const changeTab = (next) => {

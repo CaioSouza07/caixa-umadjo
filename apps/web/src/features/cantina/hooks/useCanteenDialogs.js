@@ -15,3 +15,12 @@ export function useCurrentCanteen(canteen) {
     return () => setCurrentCanteen(null)
   }, [canteen, setCurrentCanteen])
 }
+
+export function useShownCanteenYear(year) {
+  const { setShownYear } = useCanteenDialogs()
+
+  useEffect(() => {
+    setShownYear(year)
+    return () => setShownYear(null)
+  }, [year, setShownYear])
+}

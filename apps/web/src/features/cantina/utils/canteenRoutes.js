@@ -10,6 +10,17 @@ export function canteenPath(id) {
   return `${CANTEEN_PATH}/${encodeURIComponent(id)}`
 }
 
+export const FOCUS_MAIN_STATE = { focusMain: true }
+
+export function yearOfDate(date) {
+  return Number(String(date).slice(0, 4))
+}
+
+export function savedCanteenPath(canteen, shownYear) {
+  if (shownYear == null || yearOfDate(canteen.date) === shownYear) return null
+  return canteenPath(canteen.id)
+}
+
 export function readTab(searchParams) {
   return searchParams.get(TAB_PARAM) === FIADOS_TAB ? FIADOS_TAB : CANTEENS_TAB
 }

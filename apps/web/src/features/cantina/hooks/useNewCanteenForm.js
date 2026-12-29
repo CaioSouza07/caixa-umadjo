@@ -128,15 +128,16 @@ export function useNewCanteenForm({ onSaved }) {
     setFormError('')
     setErrors({})
     const request = canteenRequest({ ...fields, drafts })
+    let created
     try {
-      await createCanteen(request)
+      created = await createCanteen(request)
     } catch (error) {
       inFlight.current = false
       setSubmitting(false)
       showApiError(error)
       return
     }
-    onSaved()
+    onSaved(created)
     show({ message: canteenSavedMessage(request.receivedCents, request.fiados.length), variant: 'success' })
   }
 

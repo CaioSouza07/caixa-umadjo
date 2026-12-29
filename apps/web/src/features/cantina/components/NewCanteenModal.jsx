@@ -66,8 +66,8 @@ function SummaryRow({ label, cents, strong }) {
   )
 }
 
-export default function NewCanteenModal({ onClose }) {
-  const form = useNewCanteenForm({ onSaved: onClose })
+export default function NewCanteenModal({ onClose, onSaved }) {
+  const form = useNewCanteenForm({ onSaved })
   const { fields, errors, refs, totals, submitting } = form
   const { name: nameRef, date: dateRef, received: receivedRef, addButton: addButtonRef } = refs
 

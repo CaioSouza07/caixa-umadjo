@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import Alert from '../../../components/ui/Alert.jsx'
 import Breadcrumb from '../../../components/ui/Breadcrumb.jsx'
 import Button from '../../../components/ui/Button.jsx'
@@ -141,5 +141,12 @@ function CanteenDetail({ id }) {
 
 export default function CanteenDetailPage() {
   const { id } = useParams()
+  const { state } = useLocation()
+  const focusMain = Boolean(state?.focusMain)
+
+  useEffect(() => {
+    if (focusMain) document.querySelector('main')?.focus()
+  }, [focusMain, id])
+
   return <CanteenDetail key={id} id={id} />
 }
