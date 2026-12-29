@@ -4,6 +4,8 @@ Endpoints da Cantina: cantinas (`/canteens`), pessoas que pegaram fiado (`/debto
 
 Uma **cantina** é um evento (ex.: "Culto de jovens", 16/11) em que se vendeu comida. Parte foi paga na hora e entra no caixa; parte ficou **fiada**, anotada por pessoa, e só entra no caixa quando a pessoa paga.
 
+O front ainda não usa esta API: a tela da Cantina (`/cantina`) é "Em construção" e os fiados do dashboard continuam mock em memória até a #21 ([Front: fiados (mock)](../frontend.md#fiados-mock)).
+
 ## Regras gerais
 
 - Todas as rotas exigem `Authorization: Bearer <token>`. Sem token válido, a resposta é `401`.
@@ -30,7 +32,7 @@ Uma **cantina** é um evento (ex.: "Culto de jovens", 16/11) em que se vendeu co
 | Receber tudo de uma pessoa | **Um** lançamento `type=IN`, `origin=FIADO`, com o total | Hoje | `Fiado pago — <Nome> (<n> fiados)`, ou a descrição de item único se for um fiado só |
 | Perdoar | Nenhum | — | — |
 
-Esses lançamentos aparecem em `/transactions` e no resumo como os demais, mas não podem ser editados nem excluídos por lá (`409`, ver [API: lançamentos](transactions.md#lançamento)). O lançamento traz `canteenId`, a cantina ligada a ele.
+Esses lançamentos aparecem em `/transactions` e no resumo como os demais, mas não podem ser editados nem excluídos por lá (`409`, ver [API: lançamentos](transactions.md#lançamento)). O lançamento traz `canteenId`, a cantina ligada a ele quando há uma só (ver [`canteenId` nos lançamentos](#canteenid-nos-lançamentos)).
 
 Cantina salva sem recebido (só com fiados) não gera lançamento. O `<Nome>` é o nome exibido da pessoa (ver abaixo); `<Evento>`, o nome da cantina.
 
@@ -92,6 +94,7 @@ Um `id` que não é UUID responde `400 Dados inválidos` com `details: [{ "field
 
 - `receivedOrFiados` não é um campo do corpo: é o nome com que a regra "recebido ou fiado" aparece em `details`. Com `receivedCents` negativo, só a mensagem do negativo aparece.
 - Nome do evento, nome da pessoa e descrição do fiado são salvos com `trim` e espaços (inclusive Unicode) colapsados.
+- O limite de 80 conta unidades UTF-16 (`@Size` do Bean Validation): um emoji fora do BMP conta 2, então cabem 40 emojis.
 - Erros de validação respondem `400 Dados inválidos` com um item em `details` por campo; a ordem não é garantida. Com `{}`:
 
 ```json
@@ -171,7 +174,7 @@ Mesmas regras e mensagens do fiado do `POST /canteens`, sem o prefixo `fiados[<i
 
 ## `GET /debtors`
 
-Quem está devendo: pessoas com pelo menos um fiado `OPEN`, por valor em aberto desc (empate pelo nome).
+Quem está devendo: pessoas com pelo menos um fiado `OPEN`, por valor em aberto desc (empate pelo nome normalizado).
 
 `status` é opcional e o padrão é `open`, o único valor aceito. Outro valor (inclusive `OPEN` em maiúsculas) responde `400 Dados inválidos` com `details: [{ "field": "status", "message": "Valor inválido." }]`.
 
@@ -197,7 +200,7 @@ Somado no banco, sem paginação. Resumo e itens são lidos no mesmo retrato do 
 
 Até 5 pessoas `{ id, name, openCents }`, para o campo de nome do fiado. `openCents` é o total em aberto (`0` para quem não deve mais).
 
-- Com `q`: pessoas cujo nome normalizado **contém** `q` normalizado (sem acento, minúsculas, espaços colapsados; `%` e `_` são texto). Inclui quem não deve mais. Ordem: quem deve mais primeiro, depois o nome.
+- Com `q`: pessoas cujo nome normalizado **contém** `q` normalizado (sem acento, minúsculas, espaços colapsados; `%` e `_` são texto). Inclui quem não deve mais. Ordem: quem deve mais primeiro, depois o nome normalizado.
 - Sem `q` (ausente, vazio ou só espaços): os 5 que mais devem. Aqui entra só quem tem fiado em aberto.
 
 ```json
@@ -284,8 +287,9 @@ curl -s -X POST "http://localhost:8080/debtors/<id da pessoa>/forgive-all" -H "A
 ## Limitações conhecidas
 
 - **Fiados do mesmo `POST` não têm ordem de digitação.** Os fiados criados juntos ganham o mesmo `created_at`; no detalhe, entre eles, a ordem segue o id (estável, mas arbitrária).
-- **Caractere nulo (`U+0000`) responde `500`**, como em `/transactions`: o PostgreSQL não aceita esse caractere em texto, e a API não o recusa antes (nome do evento, nome da pessoa e descrição do fiado).
+- **Caractere nulo (`U+0000`) responde `500`**, como em `/transactions`: o PostgreSQL não aceita esse caractere em texto, e a API não o recusa antes (nome do evento, nome da pessoa e descrição do fiado, e o `q` das sugestões). A transação é desfeita: não sobra cantina, pessoa nem lançamento pela metade.
 - **Nome só com acentos combinantes soltos** (ex.: `U+0301` sem letra) passa na validação e vira uma pessoa com nome normalizado vazio, compartilhada por todos os nomes nessa situação.
+- **`canteenId` nulo no receber tudo com vários fiados da mesma cantina.** O `canteenId` só é preenchido quando o `FIADO` quitou um fiado só; com dois ou mais, fica `null` mesmo que todos sejam da mesma cantina, e o "Abrir cantina" do detalhe não tem uma cantina para abrir.
 - **Número em formato de texto é aceito**, como em `/transactions`: `"amountCents": "1400"` vale `1400`.
 - **O nome da pessoa não muda.** Um erro de digitação no primeiro cadastro fica no nome exibido; só a grafia normalizada é usada para reaproveitar a pessoa.
 
