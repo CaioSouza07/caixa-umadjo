@@ -1,3 +1,4 @@
+import { Paperclip } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import Skeleton from '../../../components/ui/Skeleton.jsx'
 import { formatDateBR, formatSignedBRL } from '../../../lib/format.js'
@@ -27,6 +28,20 @@ export function TransactionListPlaceholder({ count }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+function ReceiptMark({ receipt }) {
+  if (!receipt) return null
+  return (
+    <>
+      <Paperclip size={12} aria-hidden="true" />
+      {receipt.archivedIn ? (
+        <span className="rounded-full bg-chip px-1.5 font-medium">Comprovante arquivado</span>
+      ) : (
+        <span className="sr-only">Com comprovante</span>
+      )}
+    </>
   )
 }
 
@@ -86,7 +101,10 @@ export default function TransactionList({ transactions, onSelect }) {
               <TransactionIcon type={transaction.type} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[13px] font-medium">{transaction.description}</span>
-                <span className="text-[11px] text-ink-muted">{formatDateBR(transaction.date)}</span>
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-muted">
+                  {formatDateBR(transaction.date)}
+                  <ReceiptMark receipt={transaction.receipt} />
+                </span>
               </span>
               <span
                 className={`text-[13px] font-semibold whitespace-nowrap tabular-nums ${

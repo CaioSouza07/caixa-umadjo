@@ -15,7 +15,12 @@ export function useTransactionDelete({ transaction, onDeleted }) {
   const restore = async () => {
     try {
       await create(toTransactionData(transaction))
-      show({ message: 'Lançamento restaurado.', variant: 'neutral' })
+      show({
+        message: transaction.receipt
+          ? 'Lançamento restaurado, sem o comprovante.'
+          : 'Lançamento restaurado.',
+        variant: 'neutral',
+      })
     } catch {
       show({ message: 'Não foi possível desfazer.', variant: 'error' })
     }

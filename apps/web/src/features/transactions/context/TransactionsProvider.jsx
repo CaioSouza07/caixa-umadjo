@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
-import { createTransaction, deleteTransaction, updateTransaction } from '../api/transactionsApi.js'
+import {
+  createTransaction,
+  deleteReceipt,
+  deleteTransaction,
+  updateTransaction,
+  uploadReceipt,
+} from '../api/transactionsApi.js'
+import { isReceiptAlreadyRemoved } from '../utils/receipt.js'
 import { TransactionsContext } from './TransactionsContext.js'
 
 export default function TransactionsProvider({ children }) {
@@ -33,9 +40,30 @@ export default function TransactionsProvider({ children }) {
     [bump],
   )
 
+  const attachReceipt = useCallback(
+    async (id, file) => {
+      const updated = await uploadReceipt(id, file)
+      bump()
+      return updated
+    },
+    [bump],
+  )
+
+  const removeReceipt = useCallback(
+    async (id) => {
+      try {
+        await deleteReceipt(id)
+      } catch (error) {
+        if (!isReceiptAlreadyRemoved(error)) throw error
+      }
+      bump()
+    },
+    [bump],
+  )
+
   const value = useMemo(
-    () => ({ version, create, update, remove }),
-    [version, create, update, remove],
+    () => ({ version, create, update, remove, attachReceipt, removeReceipt }),
+    [version, create, update, remove, attachReceipt, removeReceipt],
   )
 
   return <TransactionsContext value={value}>{children}</TransactionsContext>
