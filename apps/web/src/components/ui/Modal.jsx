@@ -13,13 +13,26 @@ function focusableIn(container) {
   )
 }
 
+const OVERLAY_SIZES = {
+  md: 'items-end desktop:items-center desktop:p-4',
+  sm: 'items-center p-4',
+}
+
+const DIALOG_SIZES = {
+  md: 'max-h-[92vh] rounded-t-card desktop:max-h-full desktop:max-w-110 desktop:rounded-card',
+  sm: 'max-h-full max-w-90 rounded-card',
+}
+
 export default function Modal({
   title,
   icon,
   subtitle,
+  titleAction,
   onClose,
   footer,
   dismissible = true,
+  size = 'md',
+  closeButton = true,
   children,
 }) {
   const titleId = useId()
@@ -86,7 +99,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 desktop:items-center desktop:p-4 print:hidden"
+      className={`fixed inset-0 z-30 flex justify-center bg-ink/40 print:hidden ${OVERLAY_SIZES[size]}`}
       onMouseDown={(event) => {
         pointerDownOnOverlay.current = event.target === event.currentTarget
       }}
@@ -103,37 +116,48 @@ export default function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="box-border flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-card bg-card shadow-overlay outline-none desktop:max-h-full desktop:max-w-110 desktop:rounded-card"
+        className={`box-border flex w-full flex-col overflow-hidden bg-card shadow-overlay outline-none ${DIALOG_SIZES[size]}`}
       >
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-4 desktop:px-6 desktop:pt-6">
-          <span
-            aria-hidden="true"
-            className="-mt-2 h-1 w-10 shrink-0 self-center rounded-full bg-line desktop:hidden"
-          />
+          {size === 'md' && (
+            <span
+              aria-hidden="true"
+              className="-mt-2 h-1 w-10 shrink-0 self-center rounded-full bg-line desktop:hidden"
+            />
+          )}
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {icon}
               <div className="flex min-w-0 flex-col">
-                <h2 id={titleId} className="m-0 text-xl leading-7 font-semibold break-words">
-                  {title}
-                </h2>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h2 id={titleId} className="m-0 min-w-0 text-xl leading-7 font-semibold break-words">
+                    {title}
+                  </h2>
+                  {titleAction}
+                </div>
                 {subtitle && <p className="m-0 text-[13px] text-ink-muted">{subtitle}</p>}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={!dismissible}
-              aria-label="Fechar"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink hover:opacity-85 disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:opacity-100"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
+            {closeButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={!dismissible}
+                aria-label="Fechar"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink hover:opacity-85 disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:opacity-100"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            )}
           </div>
           {children}
         </div>
         {footer && (
-          <div className="shrink-0 bg-card px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet desktop:px-6 desktop:pb-6 desktop:shadow-none">
+          <div
+            className={`shrink-0 bg-card px-5 pt-3 desktop:px-6 desktop:pb-6 ${
+              size === 'sm' ? 'pb-5' : 'pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet desktop:shadow-none'
+            }`}
+          >
             {footer}
           </div>
         )}

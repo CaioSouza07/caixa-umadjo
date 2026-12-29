@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão. O #38 (issue #19) trouxe os comprovantes: anexar (com compressão das fotos) ao criar ou editar, ver e baixar no detalhe e o clipe nas listas (ver [Comprovantes](#comprovantes)).
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão. O #38 (issue #19) trouxe os comprovantes: anexar (com compressão das fotos) ao criar ou editar, ver e baixar no detalhe e o clipe nas listas (ver [Comprovantes](#comprovantes)). O #42 (issue #21) trouxe a Cantina (`/cantina` e `/cantina/:id`): cantinas, fiados, receber e perdoar, as ajudas "?" e o card de fiados do dashboard pela API, sem nenhum mock no front (ver [Cantina](#cantina-cantina)).
 
 ## Stack
 
@@ -25,8 +25,8 @@ src/
   app/              App (AuthProvider + RouterProvider) e definição das rotas (router.jsx)
   components/
     ui/             componentes reutilizáveis: Button, TextField, PasswordField, Alert, Spinner,
-                    Skeleton, Modal, SegmentedControl, Pill, Breadcrumb, FileField, Avatar e toast/
-                    (ToastProvider, useToast, Toast)
+                    Skeleton, Modal, SegmentedControl, Pill, Breadcrumb, FileField, Avatar, Tag,
+                    InfoButton e toast/ (ToastProvider, useToast, Toast)
     brand/          Logo (símbolo da UMADJO em SVG)
   config/           env.js: lê o VITE_API_URL
   features/
@@ -70,10 +70,21 @@ src/
                     ordenação (funções puras)
       pages/        ReportPage
       components/   ReportIndicators, ReportMonthly, ReportTransactions
-    cantina/        fiados da cantina
-      mocks/        fiados.js
-      hooks/        useFiados
-      utils/        fiadosSummary.js: total em aberto, pessoas e maiores devedores (função pura)
+    cantina/        tela Cantina: cantinas, fiados e pessoas
+      api/          canteensApi.js: chamadas a /canteens, /debtors e /fiados
+      context/      CanteenDialogsProvider (janelas "Nova cantina" e "Adicionar fiado", abertas também
+                    pelo botão "Novo" da navegação, e a cantina aberta no detalhe)
+      hooks/        useCanteens, useCanteen, useOpenDebtors, useDebtor (sobre useVersionedFetch),
+                    useCanteenActions (ações + version), useCanteenDialogs/useCurrentCanteen,
+                    useNewCanteenForm, useAddFiadoForm, useFiadoFieldsState, useDebtorSuggestions,
+                    useConfirmAction (dois cliques), useRowFocusRestore e useFocusAfterRecovery
+      utils/        canteen.js (textos das linhas, etiquetas, contagens e toasts), canteenForm.js
+                    (validação, corpo da requisição e erros da API), debtorName.js (nome normalizado como
+                    na API e linha de status), canteenRoutes.js (rotas, aba e botão "Novo") e helpTexts.js
+                    (textos das ajudas); funções puras
+      pages/        CanteenPage (abas) e CanteenDetailPage
+      components/   CanteensTab, FiadosTab, CanteenTabs, CanteenFiadosList, FiadoFields, NewCanteenModal,
+                    AddFiadoModal, DebtorModal, ValuesSplit, CanteenIcon
     dashboard/      tela inicial da área logada
       hooks/        useDashboardData: busca o resumo do mês, o do período do Fechamento e os últimos lançamentos
       pages/        DashboardPage
@@ -90,7 +101,7 @@ src/
 - `features/<feature>/` reúne tudo de uma funcionalidade: chamadas à API, componentes, contexto, hooks, páginas, schemas e utilitários.
 - `components/ui` só tem componentes genéricos, sem regra de negócio, que recebem tudo por props.
 - `lib/` concentra o acesso à API e ao `localStorage`. As features usam essas funções em vez de chamar `fetch` ou `localStorage` direto.
-- Chamadas à API, mocks e cálculos ficam fora dos componentes: os componentes do dashboard só recebem valores prontos por props.
+- Chamadas à API e cálculos ficam fora dos componentes: os componentes do dashboard só recebem valores prontos por props.
 
 ## Rotas
 
@@ -102,7 +113,8 @@ As rotas ficam em `src/app/router.jsx`:
 | `/` | `ProtectedRoute` (só logado) | `AppLayout` | `DashboardPage` |
 | `/extrato` | `ProtectedRoute` | `AppLayout` | `StatementPage` (ver [Extrato](#extrato-extrato)) |
 | `/tabelas` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Tabelas" |
-| `/cantina` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Cantina" |
+| `/cantina` | `ProtectedRoute` | `AppLayout` | `CanteenPage`, aba Cantinas; com `?aba=fiados`, aba Fiados (ver [Cantina](#cantina-cantina)) |
+| `/cantina/:id` | `ProtectedRoute` | `AppLayout` | `CanteenDetailPage` (detalhe de uma cantina) |
 | `/relatorio` | `ProtectedRoute` | `AppLayout` | `ReportPage` (ver [Relatório](#relatório-relatorio)) |
 | `/conta` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Minha conta" |
 | `/configuracoes` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Configurações" |
@@ -191,11 +203,19 @@ O `PasswordField` tem um botão para mostrar e ocultar a senha, com `aria-label`
 
 ### AppLayout
 
-O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele monta os providers da área logada, nesta ordem: `ToastProvider` → `TransactionsProvider` → `PeriodProvider` → `TransactionFormProvider` → `TransactionDetailsProvider`. Assim, o modal de lançamento e a janela de detalhe, abertos em qualquer tela, atualizam a tela aberta (pelo `version`) e mostram o toast, e o detalhe consegue abrir o modal em modo edição. Ao sair, o layout é desmontado; os lançamentos continuam no banco e os fiados voltam aos mocks no próximo login.
+O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele monta os providers da área logada, nesta ordem: `ToastProvider` → `TransactionsProvider` → `PeriodProvider` → `TransactionFormProvider` → `TransactionDetailsProvider` → `CanteenDialogsProvider`. Assim, o modal de lançamento, a janela de detalhe e as janelas da Cantina, abertos em qualquer tela, atualizam a tela aberta (pelo `version`) e mostram o toast, e o detalhe consegue abrir o modal em modo edição. Ao sair, o layout é desmontado; os dados continuam no banco.
 
 - **Header** (`AppHeader`): `Logo` e "Caixa UMADJO" à esquerda; à direita, o `UserMenu`.
 - **Menu do usuário** (`UserMenu`): chip com avatar (iniciais do primeiro e do último nome do `user.name`), nome (truncado em 160px) e papel (`ADMIN` → "Administrador", `COMMON` → "Membro"). No mobile, só avatar e seta. O chip abre um menu (`role="menu"`) com nome e papel no topo e os itens **Minha conta**, **Configurações** e **Sair**. O menu fecha com clique fora, `Esc` (o foco volta ao chip), `Tab` e ao escolher um item; as setas, `Home` e `End` movem o foco entre os itens. O item da rota atual fica destacado (`aria-current="page"`).
-- **Navegação principal** (`MainNav`, `<nav aria-label="Menu principal">`): Painel, Extrato, **Novo**, Tabelas, Cantina e Relatório. Os links usam `NavLink`; o ativo fica com fundo `brand` e `aria-current="page"`. O link do Relatório leva o período compartilhado (`/relatorio?de=…&ate=…`) e fica ativo em `/relatorio` com qualquer período. **Novo** é um botão (`aria-label="Novo lançamento"`) que abre o modal em qualquer rota, com Entrada pré-selecionada.
+- **Navegação principal** (`MainNav`, `<nav aria-label="Menu principal">`): Painel, Extrato, **Novo**, Tabelas, Cantina e Relatório. Os links usam `NavLink`; o ativo fica com fundo `brand` e `aria-current="page"`. O link do Relatório leva o período compartilhado (`/relatorio?de=…&ate=…`) e fica ativo em `/relatorio` com qualquer período. **Novo** é um botão contextual: o texto visível continua "Novo" (sem texto no mobile), e a ação, o `aria-label` e o `title` mudam com a rota (`newActionFor`, em `features/cantina/utils/canteenRoutes.js`):
+
+| Rota | Ação e `aria-label` |
+|---|---|
+| `/cantina` na aba Cantinas (sem `aba`, ou com um `aba` desconhecido) | "Nova cantina": abre a janela [Nova cantina](#nova-cantina) |
+| `/cantina/:id`, com a cantina já carregada | "Adicionar fiado": abre a janela [Adicionar fiado](#adicionar-fiado) dessa cantina |
+| Qualquer outra, inclusive `/cantina?aba=fiados` e `/cantina/:id` enquanto carrega, com erro ou `404` | "Novo lançamento": abre o modal de lançamento, com Entrada pré-selecionada |
+
+No detalhe, a cantina carregada é registrada no `CanteenDialogsProvider` (`useCurrentCanteen`) e sai dele quando a tela desmonta; é ela que a janela usa para o título e para o `POST`.
 
 | Largura | Navegação | Rolagem |
 |---|---|---|
@@ -204,13 +224,14 @@ O `AppLayout` (`src/layouts/AppLayout.jsx`) envolve todas as rotas logadas. Ele 
 
 ### Dashboard (`/`)
 
-A `DashboardPage` (`features/dashboard`) busca os lançamentos pelo hook `useDashboardData`, que faz duas chamadas em paralelo, e lê os fiados do `useFiados()` (mock). Os componentes recebem os valores prontos por props. Todos os valores são exibidos com `tabular-nums`, e saídas e saldos negativos usam o sinal `−` (U+2212).
+A `DashboardPage` (`features/dashboard`) busca os dados pelo hook `useDashboardData`, que faz as chamadas em paralelo. Os componentes recebem os valores prontos por props. Todos os valores são exibidos com `tabular-nums`, e saídas e saldos negativos usam o sinal `−` (U+2212).
 
 | Chamada | Alimenta |
 |---|---|
 | `GET /transactions/summary?from=<mês atual>&to=<mês atual>` | Saldo, indicadores e gráfico (convertidos por `toDashboardSummary`, em `utils/summary.js`) e, se o período escolhido for o mês atual, o fechamento |
 | `GET /transactions/summary?from=<de>&to=<até>` do [período compartilhado](#período-compartilhado) | Fechamento (`toClosing`). Só é feita quando o período não é o mês atual |
 | `GET /transactions?size=5` (sem período) | Últimos lançamentos |
+| `GET /debtors?status=open` | Card "Fiados da cantina" |
 
 O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `America/Sao_Paulo` (o mesmo da API, independente do fuso do navegador), e vai para a chamada no formato `AAAA-MM` (`monthKey`).
 
@@ -219,11 +240,11 @@ O mês atual vem do `currentMonth()` de `lib/date.js`, calculado no fuso `Americ
 | Saldo do caixa | `currentBalanceCents`: saldo de abertura (`/settings/cash`) + todos os lançamentos, calculado pela API |
 | Indicadores do mês atual | Entradas = `period.inCents` (inclui `CANTINA`); Saídas = `period.outCents`; Cantina = `period.cantinaCents` |
 | Fluxo do caixa | `weeks` do resumo: 4 semanas (dias 1–7, 8–14, 15–21 e 22 até o fim), barra de entradas e de saídas. Altura proporcional ao maior valor do mês, entre 2% e 80% da área. Semana com entradas e saídas zeradas mostra "Sem movimento". O gráfico tem `role="img"` com um `aria-label` que resume as semanas |
-| Fiados da cantina | Mock: "A receber" = Σ dos fiados `OPEN`; "Pessoas devendo" = pessoas distintas com fiado `OPEN`; lista dos 3 maiores devedores |
+| Fiados da cantina | "A receber" = `summary.totalOpenCents`; "Pessoas devendo" = `summary.debtorsCount`; lista dos 3 primeiros `items` (a API já ordena por valor em aberto). Sem ninguém devendo: "Ninguém devendo na cantina.". "Ver todos" leva a `/cantina?aba=fiados` |
 | Fechamento | Período compartilhado (padrão: mês atual): `period.openingBalanceCents` (saldo até o fim do mês anterior ao início), `inCents`, `outCents` e `closingBalanceCents`. A etiqueta do período (`PeriodButton`, por exemplo "Nov 2026" ou "Set 2026 – Nov 2026", com chevron) abre o [seletor de período](#seletor-de-período). Trocar o período refaz as buscas do painel; enquanto a resposta do período novo não chega, o card mostra os placeholders. "Gerar relatório" abre o [Relatório](#relatório-relatorio) com esse período |
 | Últimos lançamentos | Os 5 primeiros da lista da API (data desc e, no empate, criado por último primeiro). Cada linha é um botão que abre o [detalhe do lançamento](#detalhe-do-lançamento) |
 
-**Carregando.** Enquanto a primeira busca não volta, os cards aparecem com placeholders cinza (`Skeleton`) no lugar dos valores, das barras e das linhas dos últimos lançamentos, com a mesma altura do conteúdo real, para o layout não pular. O container dos cards fica com `aria-busy="true"`, e os placeholders só pulsam dentro dele (e só sem `prefers-reduced-motion`). O card de fiados não espera a API.
+**Carregando.** Enquanto a primeira busca não volta, os cards aparecem com placeholders cinza (`Skeleton`) no lugar dos valores, das barras e das linhas dos últimos lançamentos, com a mesma altura do conteúdo real, para o layout não pular. O container dos cards fica com `aria-busy="true"`, e os placeholders só pulsam dentro dele (e só sem `prefers-reduced-motion`). O card de fiados também mostra placeholders até a resposta chegar.
 
 **Recarregando.** O hook refaz as chamadas quando o `version` do `TransactionsProvider` muda (ver [Lançamentos pela API](#lançamentos-pela-api)). Durante essa busca, os valores anteriores continuam na tela, sem placeholders. Uma resposta que chega depois de outra busca mais nova é descartada.
 
@@ -410,6 +431,95 @@ A impressão usa o próprio navegador (Ctrl+P ou "Imprimir / PDF", e "Salvar com
 - **CSS global** (`src/styles/index.css`): dentro de `@media print`, fundo do `body` branco, `thead { display: table-header-group }` (o cabeçalho da tabela se repete a cada página), `tr, li { break-inside: avoid }` (linhas não quebram ao meio) e `h2 { break-after: avoid }` (título de seção não fica sozinho no fim da página); fora dele, `@page { margin: 14mm 12mm }`. O rodapé de totais dos lançamentos usa `display: table-row-group` na impressão, para sair só no fim, e não em toda página.
 - **Preto e branco**: entradas, saídas e resultados coloridos sempre levam o sinal (`+` ou `−`), e os indicadores ganham borda na impressão, sem depender de fundo.
 
+### Cantina (`/cantina`)
+
+A Cantina (`features/cantina`) usa a [API da Cantina](api/canteens.md). Tem três visões: a aba **Cantinas** (`/cantina`), a aba **Fiados** (`/cantina?aba=fiados`) e o **detalhe** de uma cantina (`/cantina/:id`). As regras de negócio (Recebido, fiados, pessoa pelo nome normalizado, lançamentos gerados) estão na API; o front só mostra e chama.
+
+**Cabeçalho.** Breadcrumb "Dashboard › Cantina" (o `h1` é "Cantina") e, no detalhe, "Dashboard › Cantina › <evento>" ("Cantina" é link; o `h1` é o nome do evento). À direita, "Nova cantina" na aba Cantinas e "Adicionar fiado" no detalhe (o mesmo que o botão "Novo" da navegação faz nessas rotas, ver [AppLayout](#applayout)). Abaixo do cabeçalho, nas duas abas, o `SegmentedControl` "Cantinas" / "Fiados (N)", com N = pessoas devendo (`summary.debtorsCount` de `GET /debtors?status=open`; só "Fiados" até a resposta chegar). Trocar de aba muda o `aba` da URL (sem `aba` = Cantinas). Um `aba` desconhecido mostra a aba Cantinas. O segmentado não aparece no detalhe.
+
+| Parâmetro | Valores | Padrão |
+|---|---|---|
+| `aba` | `fiados`. Outro valor é ignorado (Cantinas) | Cantinas (sem parâmetro) |
+
+#### Aba Cantinas
+
+- **Resumo** "Total das cantinas em <ano>" (`summary.totalCents`, grande), com Recebido e Fiados embaixo, e um select "Ano" com o ano atual e os 2 anteriores (`canteenYears`, ano atual pelo `currentMonth()`). O ano fica só em memória: voltar do detalhe ou recarregar volta ao ano atual.
+- **Lista** (`GET /canteens?year=`): cada cantina é um link para o detalhe, com ícone, evento, "16/11/2026 · R$ 245,00 recebido + R$ 14,00 fiado" (sem a parte do fiado quando os fiados em aberto são zero; `canteenLine`), etiqueta (`Tag`) e total. Etiquetas (`canteenTag`): `N fiado(s) em aberto` (âmbar, `openCount > 0`) · `Fiados resolvidos` (verde, todos pagos ou perdoados) · `Sem fiados` (cinza). No mobile, a etiqueta vai para baixo da linha de valores.
+- **Vazio**: "Nenhuma cantina em <ano>."
+
+#### Aba Fiados
+
+- Bloco âmbar "A receber" (`summary.totalOpenCents`, com "N pessoas devendo") e bloco "Pessoas devendo", com uma linha por pessoa (`GET /debtors?status=open`, na ordem da API): avatar com iniciais, nome, "2 fiados em 2 cantinas" (`debtorLine`) e o total em aberto. Clicar abre a [janela da pessoa](#janela-da-pessoa).
+- **Vazio**: "Ninguém devendo. Os fiados são anotados dentro de cada cantina."
+
+#### Detalhe da cantina (`/cantina/:id`)
+
+- Card "Total da cantina · 16/11/2026" com o "?" (ajuda **Como funcionam os valores**), o total grande e Recebido e Fiados embaixo.
+- "Fiados desta cantina (N)", N = todos os fiados da cantina (abertos e resolvidos, na ordem da API): avatar, pessoa, o que pegou, valor e etiqueta (`fiadoTag`): `Em aberto` (âmbar) · `Pago 16/11` (verde; a data é o `resolvedAt`, em UTC, convertido para o dia em `America/Sao_Paulo` por `appDateISO` de `lib/date.js`) · `Perdoado` (cinza). Clicar abre a [janela da pessoa](#janela-da-pessoa), inclusive num fiado já pago ou perdoado.
+- **Vazio**: "Ninguém pegou fiado nessa cantina."
+- `404` (cantina inexistente) e `400` (`id` que não é UUID): breadcrumb "Dashboard › Cantina", `h1` "Cantina não encontrada", o texto "Essa cantina não existe ou o endereço está errado." e o botão "Voltar para a Cantina". O botão "Novo" da navegação continua "Novo lançamento".
+
+**Carregando, recarregando e erro**, no padrão do [Extrato](#extrato-extrato): placeholders (`Skeleton`) no resumo e nas listas enquanto a primeira busca não volta, com `aria-busy`; um `Alert` com "Tentar novamente" se a busca falhar ("Não foi possível carregar as cantinas.", "Não foi possível carregar os fiados." ou "Não foi possível carregar a cantina."), e o foco vai para o `<main>` quando a nova tentativa dá certo e o foco tinha caído no `body`. Trocar o ano mostra os placeholders de novo. As buscas usam `useVersionedFetch` (`features/cantina/hooks`): refazem quando o `version` do `TransactionsProvider` muda e descartam respostas antigas.
+
+#### Campo de fiado
+
+`FiadoFields`, usado em [Nova cantina](#nova-cantina) e em [Adicionar fiado](#adicionar-fiado):
+
+| Campo | Comportamento | Erro |
+|---|---|---|
+| Nome | Placeholder "Digite ou escolha abaixo", até 80 caracteres (`maxLength`, mesmo limite da API) | `Informe o nome de quem pegou fiado.` |
+| O que pegou | Placeholder "Ex.: 2 salgados", até 80 caracteres. Vazio vira "Itens da cantina" na API | — (o `400` da API aparece no campo) |
+| Valor (R$) | `inputMode="decimal"`, aceita `14`, `14,5` e `1.234,56` (`parseDecimalBR`) | `Informe o valor do fiado.` (vazio, zero ou inválido) / `O valor máximo é R$ 9.999.999,99.` |
+
+- **Sugestões** (`useDebtorSuggestions`): `GET /debtors/suggestions?q=<nome>` 250 ms depois da última tecla (com o campo vazio, sem `q`: os 5 que mais devem). Respostas de buscas antigas são descartadas. Aparecem em botões com o nome e "deve R$ X" ou "sem dívida", sob o título "Quem está devendo" (campo vazio) ou "Devendo, com esse nome" (digitando). Sem sugestões (ou com falha na busca), o bloco some. Escolher preenche o nome com o nome exibido da pessoa e leva o foco para "O que pegou".
+- **Linha de status** (`nameStatus`, `aria-live="polite"`, sempre montada; `sr-only` quando vazia), calculada só com as sugestões do nome que está no campo (enquanto a busca do nome novo não volta, fica vazia). O nome é comparado como a API compara (`nameKey`): sem acento, em minúsculas e com espaços colapsados, inclusive NBSP e outros espaços Unicode.
+
+| Situação | Texto |
+|---|---|
+| Bate com uma pessoa que deve | "<Nome> já deve R$ X. Vai somar na conta dessa pessoa." (fundo azul claro, token `info-soft`) |
+| Bate com uma pessoa sem dívida | "<Nome> já está nesta lista." |
+| Não bate, mas há sugestões | "Se for alguém da lista, toque no nome acima. Se não, continue: será um nome novo." |
+| Não bate e não há sugestões | "Nome novo na lista de fiados." |
+
+#### Nova cantina
+
+Janela aberta por "Nova cantina" (cabeçalho da aba Cantinas ou botão "Novo" da navegação). Título com o "?" (ajuda **O que acontece ao salvar**).
+
+- **Evento** (padrão "Culto de jovens", até 80 caracteres, com o foco ao abrir) e **Data** (`type="date"`, padrão hoje e `max` hoje, pelo `todayISO()`) lado a lado; **Valor total recebido (R$)** (vazio vale zero).
+- **Fiados desta cantina**, com o total: a lista de rascunho (pessoa, o que pegou, valor e o botão "×" com `aria-label` "Remover fiado de <pessoa>"), o [campo de fiado](#campo-de-fiado) e o botão "Adicionar à lista" (`Enter` num campo do fiado também adiciona). Adicionar valida o fiado, limpa os campos e volta o foco ao Nome; remover leva o foco ao "×" que ficou na mesma posição, ao anterior ou, sem nenhum, ao Nome. Nada vai para a API antes de salvar.
+- **Resumo**: Recebido · Fiados · **Total**.
+- **Salvar** valida e mostra só o primeiro erro, nesta ordem, com foco no campo (`validateCanteen`): `Informe o nome do evento.` · `Informe a data da cantina.` (ou `A data não pode ser no futuro.`) · `Informe um valor válido, por exemplo 245,00.` ou `O valor máximo é R$ 9.999.999,99.` (valor recebido) · `Há um fiado preenchido que não foi adicionado. Toque em "Adicionar à lista" ou apague os campos.` (foco no "Adicionar à lista") · `Informe o valor recebido ou adicione pelo menos um fiado.` (no Valor total recebido).
+- Depois chama `POST /canteens` com `{ name, date, receivedCents, fiados: [{ debtorName, description, amountCents }] }`. Com sucesso, a janela fecha, o `version` sobe e aparece o toast "Cantina salva · R$ 245,00 no caixa · 2 fiados." (cada parte só quando existir; `canteenSavedMessage`).
+- **Erros da API** (`mapCanteenApiError`): `400` com `details` em `name`, `date` e `receivedCents`/`receivedOrFiados` aparecem no campo (Evento, Data, Valor total recebido); `fiados[<i>].<campo>` e `fiados[<i>]` aparecem embaixo do fiado `<i>` da lista de rascunho, ligados ao "×" dele por `aria-describedby`. O foco vai para o primeiro campo com erro (ou para o "×" do primeiro fiado com erro) quando a janela volta a ficar editável. Rede, `500` e `400` sem campo conhecido aparecem num `Alert` no topo.
+- **Envios repetidos**: o `POST /canteens` não é idempotente e não há como excluir uma cantina. O salvar usa uma guarda (`useRef`) que vale antes de o botão ficar desabilitado, então um duplo clique cria uma cantina só. Durante o envio, o botão mostra "Salvando…" sem perder o foco (`keepFocusWhileLoading`), os campos ficam desabilitados e a janela não fecha (`dismissible={false}`).
+
+#### Adicionar fiado
+
+Janela aberta por "Adicionar fiado" (cabeçalho do detalhe ou botão "Novo" da navegação no detalhe). Título "Adicionar fiado" e, embaixo, "<Evento> · dd/mm/aaaa". O [campo de fiado](#campo-de-fiado), com foco no Nome, e Cancelar / "Salvar fiado". Salvar valida e chama `POST /canteens/{id}/fiados`; com sucesso, fecha, sobe o `version` e mostra "Fiado de R$ X anotado para <Nome>." (o nome exibido devolvido pela API). `400` aparece nos campos (`mapFiadoApiError`); `404` e falhas de rede, num `Alert`. Mesma guarda de envio repetido da Nova cantina.
+
+#### Janela da pessoa
+
+`DebtorModal`, aberta pela aba Fiados ou por um fiado do detalhe. Busca `GET /debtors/{id}` (refeita pelo `version`).
+
+- **Cabeçalho**: nome com o "?" (ajuda **Recebi ou Perdoar?**) e o resumo "2 fiados em aberto em 2 cantinas"; abaixo, "Total em aberto". Contagem e total vêm dos fiados abertos na tela (`openFiadosTotals`).
+- **Um cartão por fiado aberto**: "<Evento> · dd/mm/aaaa", o que pegou, valor, etiqueta "Em aberto" e os botões **Perdoar** (texto vermelho) e **Recebi** (preto). Os dois levam, só para leitor de tela, o evento e o valor do cartão.
+- **Rodapé**: **Perdoar tudo** e **Receber tudo · R$ X** (empilhados no mobile).
+- **Sem fiado em aberto** (a pessoa aberta por um fiado `Pago` ou `Perdoado` que não deve mais nada, ou depois de um `409`): "Nenhum fiado em aberto.", sem total e sem os botões do rodapé.
+- **Dois cliques** (`useConfirmAction`): Recebi → "Confirmar" (verde); Perdoar → "Confirmar perdão" (vermelho); Receber tudo → "Confirmar R$ X" (verde); Perdoar tudo → "Confirmar perdão" (vermelho). Só um botão fica em confirmação por vez (clicar em outro troca a confirmação). Fechar a janela cancela. O segundo clique só vale depois de 500 ms do primeiro (`DOUBLE_CLICK_GUARD_MS`): um duplo clique rápido (ou `Enter` repetido) só arma a confirmação. Uma região `aria-live` (`<p className="sr-only">`, sempre montada) diz o que o segundo clique faz, por exemplo "Ative "Confirmar" para registrar que Júlia pagou R$ 10,00.".
+- **Ações**: `POST /fiados/{id}/receive`, `POST /fiados/{id}/forgive`, `POST /debtors/{id}/receive-all` e `POST /debtors/{id}/forgive-all`. Durante a ação, o botão mostra "Recebendo…" ou "Perdoando…" sem perder o foco, os outros ficam desabilitados, a janela não fecha e uma segunda ação é ignorada. Com sucesso, o `version` sobe (Cantina, Dashboard e Extrato recarregam, porque o saldo muda) e aparece o toast "R$ X recebido de <Nome>." (`success`) ou "Fiado de <Nome> perdoado (R$ X)." (`neutral`). O cartão resolvido sai da tela na hora e o foco vai para o cartão que ficou na mesma posição. A janela fecha quando a pessoa não deve mais nada (receber tudo, perdoar tudo ou o último cartão).
+- **Erros**: a mensagem da API aparece num `Alert` no topo. Com `409` ("Este fiado já foi resolvido.", por exemplo resolvido em outra aba) ou `404`, a tela também sobe o `version`, para a janela e a tela de trás buscarem de novo e não mostrarem um fiado que não existe mais.
+- **Foco**: ao fechar, volta para a linha que abriu a janela; se essa linha sumiu (a pessoa saiu da aba Fiados), vai para a linha que ficou na mesma posição ou para o `<main>` (`useRowFocusRestore`).
+
+#### Ajudas "?"
+
+`InfoButton` (`components/ui`): botão "?" (`aria-label` "Ajuda: <título>") que abre uma janela pequena (`Modal` com `size="sm"`, sem o "×") com título, parágrafos e o botão "Entendi", que recebe o foco. `Esc` e clique fora fecham. Por cima de outra janela, o `Esc` fecha só a de cima e o foco volta ao "?". Os textos ficam em `features/cantina/utils/helpTexts.js`:
+
+| Ajuda | Onde | Texto |
+|---|---|---|
+| Como funcionam os valores | Card do detalhe | "Recebido é o dinheiro da cantina somado aos fiados que já foram pagos." · "Quando um fiado é pago, o valor soma no Recebido e ele fica marcado como Pago. Quando é perdoado, nada entra no caixa." · "O Total é o Recebido mais os Fiados que ainda estão em aberto." |
+| O que acontece ao salvar | Título da Nova cantina | "O valor recebido entra no caixa na hora, como uma entrada da Cantina." · "Os fiados ficam anotados e só entram no caixa quando forem pagos." |
+| Recebi ou Perdoar? | Título da janela da pessoa | "Recebi: a pessoa pagou. O valor entra no caixa como entrada e o fiado sai da lista." · "Perdoar: a dívida foi perdoada. O fiado sai da lista e nada é lançado no caixa." |
+
 ### Detalhe do lançamento
 
 O `TransactionDetailsProvider` expõe `openTransactionDetails(transaction)` pelo hook `useTransactionDetails()`. A janela (`TransactionDetailsModal`, sobre o `Modal`) abre ao clicar num lançamento do Extrato ou nos "Últimos lançamentos" do dashboard, com os dados da linha clicada (sem nova chamada à API). Ela fecha sozinha se a rota mudar.
@@ -418,7 +528,7 @@ O `TransactionDetailsProvider` expõe `openTransactionDetails(transaction)` pelo
 - **Valor**: linha "Valor" com o valor grande, com sinal e cor.
 - **Comprovante**: miniatura, "tela cheia" e "Baixar"; "Arquivado no backup …"; ou "Sem comprovante anexado." com "Anexar comprovante" (ver [Comprovante no detalhe](#comprovante-no-detalhe)). A janela guarda o lançamento devolvido pela API depois de anexar, e é ele que vai para o "Editar".
 - **`origin` `MANUAL`**: botões **Excluir** e **Editar** (empilhados no mobile).
-- **`origin` `CANTINA` ou `FIADO`**: o texto "Este valor veio da Cantina. Para mudar, edite pela tela Cantina." e o botão "Abrir cantina" (link para `/cantina`, que fecha a janela). Sem Editar e sem Excluir.
+- **`origin` `CANTINA` ou `FIADO`**: o texto "Este valor veio da Cantina. Para mudar, edite pela tela Cantina." e o botão "Abrir cantina", que fecha a janela e leva a `/cantina/<canteenId>` quando o lançamento tem `canteenId`, senão a `/cantina` (`transactionCanteenLink`). O `FIADO` de um "receber tudo" com mais de um fiado vem com `canteenId: null` ([API: cantinas](api/canteens.md#canteenid-nos-lançamentos)) e cai em `/cantina`. Sem Editar e sem Excluir.
 
 #### Excluir
 
@@ -486,9 +596,23 @@ Do #38 (issue #19, comprovantes), apontadas no PR, no code review e no QA e acei
 - Salvar a edição sem mudar nada ainda faz o `PUT /transactions/{id}` e mostra "Lançamento atualizado." (comportamento anterior ao #38).
 - Não verificado: celular real e câmera de verdade, foto real de celular (foram usadas fotos sintéticas com rotação EXIF), Safari e Firefox de verdade (o QA usou os motores WebKit e Firefox do Playwright, além do Chromium em 1280 px e em 390 px com toque), o `413` real da API (o front não deixa passar arquivo acima de 5 MB; a resposta foi simulada) e o anúncio da confirmação de exclusão num leitor de tela real (conferido pela árvore de acessibilidade do Chrome).
 
+Do #42 (issue #21, Cantina), registradas no PR:
+
+- **Sugestões limitadas a 5.** A API devolve no máximo 5 pessoas cujo nome contém o texto, as que mais devem primeiro. Quem tem exatamente o nome digitado pode ficar de fora quando há 5 ou mais nomes parecidos devendo mais. Aí a linha de status diz "Se for alguém da lista, toque no nome acima. Se não, continue: será um nome novo.", mas ao salvar a API soma o fiado na pessoa que já existe (a comparação é pelo nome normalizado). No teste, com "Ana x" devendo R$ 1,00 e cinco "Ana x…" devendo mais, digitar "Ana x" mostrou essa linha. "Nome novo na lista de fiados." nunca sai errada: só aparece sem nenhuma sugestão, e então ninguém tem esse nome. Corrigir pede uma busca exata na API.
+- **Linha de status vazia enquanto a busca do nome não volta** (250 ms mais a resposta), para não mostrar o status do nome anterior.
+- **"Abrir cantina" do receber tudo com vários fiados vai para `/cantina`**, porque o lançamento vem com `canteenId: null` mesmo quando todos os fiados são da mesma cantina (decisão da #20).
+- **Não há edição nem exclusão de cantina ou de fiado, nem "Desfazer" no receber e no perdoar**: a API não tem essas operações. Por isso os toasts da Cantina não têm "Desfazer", e o salvar e as ações têm guarda contra envio repetido.
+- **Confirmação em dois cliques com espera de 500 ms**: um segundo clique antes disso é ignorado, para um duplo clique rápido não confirmar. Quem confirma muito rápido de propósito precisa clicar de novo.
+- **O toast do "Perdoar tudo" usa o texto da issue no singular** ("Fiado de Pedro perdoado (R$ 19,00).") mesmo com vários fiados.
+- **O ano da aba Cantinas fica só em memória** e o select oferece só o ano atual e os 2 anteriores. Cantinas mais antigas não aparecem na lista (o link direto `/cantina/:id` continua funcionando).
+- **O card de fiados do dashboard é buscado junto com o resto do painel**: se só `GET /debtors` falhar, o painel inteiro mostra o alerta de erro, como já acontece com os últimos lançamentos.
+- **Nome com caractere nulo (`U+0000`) e nome só com acentos soltos** são limitações conhecidas da API ([API: cantinas](api/canteens.md#limitações-conhecidas)); o front não trata: o primeiro responde `500` e a mensagem aparece no `Alert` da janela, o segundo é aceito.
+- **No detalhe, enquanto a cantina carrega (ou com erro), o botão "Novo" da navegação é "Novo lançamento"**: ele só vira "Adicionar fiado" quando a cantina chegou, porque a janela precisa do nome e da data. O texto visível ("Novo") não muda.
+- Não verificado: leitor de tela real (foram conferidos os nomes, as regiões `aria-live` e o foco pelo DOM no Chrome), Safari e Firefox, celular real (o teste usou o Chrome em 375 px com toque emulado) e o `Pago dd/mm` perto da meia-noite contra a API (a conversão de fuso foi conferida com instantes fixos nas funções puras).
+
 ## Dados da área logada
 
-Os lançamentos vêm da API desde o #30; os fiados continuam mock até a tela da Cantina existir (#21; a [API da Cantina](api/canteens.md) já existe) ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
+Os lançamentos vêm da API desde o #30 e a Cantina desde o #42 (issue #21). Não há mais dados mock no front ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md), [ADR 0013](adr/0013-cantina-recarrega-pela-versao-dos-lancamentos.md)).
 
 ### Lançamentos pela API
 
@@ -513,7 +637,8 @@ O `TransactionsProvider` não guarda lista nem cache. Ele expõe, pelo `useTrans
 
 | Campo | Descrição |
 |---|---|
-| `version` | Número que sobe a cada lançamento criado, editado ou excluído pelo front (inclusive pelos "Desfazer") |
+| `version` | Número que sobe a cada lançamento criado, editado ou excluído pelo front (inclusive pelos "Desfazer") e a cada ação da Cantina |
+| `refresh()` | Sobe o `version` sem chamar a API. Usado pelas ações da Cantina (`useCanteenActions`) e para recarregar as telas depois de um `409` ao receber ou perdoar |
 | `create(data)` | Chama `createTransaction`, sobe o `version` e devolve o lançamento criado |
 | `update(id, data)` | Chama `updateTransaction`, sobe o `version` e devolve o lançamento atualizado |
 | `remove(id)` | Chama `deleteTransaction` e sobe o `version` |
@@ -529,19 +654,23 @@ Modelo de um lançamento, com valores em **centavos inteiros** (a conversão par
   receipt: { id, fileName, contentType, sizeBytes, archivedIn } | null }
 ```
 
-### Fiados (mock)
+### Cantina pela API
 
-A [API da Cantina](api/canteens.md) já existe, mas o front ainda não a usa (fica para a #21). Os fiados são gerados em memória pelo `useFiados()`, quando o dashboard monta: recarregar a página volta aos mocks.
+`features/cantina/api/canteensApi.js` usa o mesmo `http` dos lançamentos. O contrato está em [API: cantinas](api/canteens.md).
 
-| Arquivo | Conteúdo |
+| Função | Chamada |
 |---|---|
-| `features/cantina/mocks/fiados.js` | `createMockFiados(today)`: fiados em aberto de Pedro Henrique (R$ 14,00 e R$ 5,00), Júlia Ramos (R$ 10,00) e Gabriel Lima (R$ 9,00), e um fiado `PAID` (Ana Clara Souza, R$ 25,00), que o dashboard ignora. As datas das cantinas são o dia 1 do mês atual e o dia 20 do mês anterior |
+| `listCanteens(year)` | `GET /canteens?year=` |
+| `getCanteen(id)` | `GET /canteens/{id}` |
+| `createCanteen(data)` | `POST /canteens` com `{ name, date, receivedCents, fiados }` |
+| `addFiado(canteenId, data)` | `POST /canteens/{id}/fiados` com `{ debtorName, description, amountCents }` |
+| `listOpenDebtors()` | `GET /debtors?status=open` (aba Fiados, contagem do segmentado e card do dashboard) |
+| `suggestDebtors(q)` | `GET /debtors/suggestions?q=` |
+| `getDebtor(id)` | `GET /debtors/{id}` |
+| `receiveFiado(id)` / `forgiveFiado(id)` | `POST /fiados/{id}/receive` / `forgive` |
+| `receiveAll(debtorId)` / `forgiveAll(debtorId)` | `POST /debtors/{id}/receive-all` / `forgive-all` |
 
-```js
-{ id, person, cantinaName, cantinaDate, description, amountCents, status: 'OPEN' | 'PAID' | 'FORGIVEN' }
-```
-
-Quando a tela da Cantina usar a API (#21), o `useFiados` passa a buscar por funções em `features/cantina/api`, seguindo o mesmo padrão dos lançamentos.
+As ações passam por `useCanteenActions`, que chama a API e, com sucesso, o `refresh()` do `TransactionsProvider`: o mesmo `version` dos lançamentos sobe, e a Cantina, o Dashboard e o Extrato (e o Relatório) buscam de novo, porque receber muda o saldo e qualquer ação muda os fiados ([ADR 0013](adr/0013-cantina-recarrega-pela-versao-dos-lancamentos.md)). As telas da Cantina buscam com `useVersionedFetch(key, load)`, que guarda o resultado por chave, refaz a busca quando o `version` muda e descarta respostas antigas.
 
 ## Componentes de UI
 
@@ -549,14 +678,16 @@ Além dos componentes do login, `components/ui` tem:
 
 | Componente | Uso |
 |---|---|
-| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login. Variantes: `primary`, `secondary`, `danger` (fundo vermelho, "Confirmar exclusão") e `dangerOutline` (fundo branco e texto vermelho, "Excluir"). Com `loading`, o botão fica `disabled`, o que tira o foco dele; com `keepFocusWhileLoading`, ele usa `aria-disabled` no lugar, continua focável e ignora cliques (usado no "Tentar novamente" do dashboard) |
+| `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login. Variantes: `primary`, `secondary`, `success` (fundo verde, "Confirmar" do Recebi), `danger` (fundo vermelho, "Confirmar exclusão") e `dangerOutline` (fundo branco e texto vermelho, "Excluir"). Com `loading`, o botão fica `disabled`, o que tira o foco dele; com `keepFocusWhileLoading`, ele usa `aria-disabled` no lugar, continua focável e ignora cliques (usado no "Tentar novamente" do dashboard) |
 | `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
-| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Opcionalmente, `icon` (à esquerda do título) e `subtitle` (linha abaixo do título), usados no detalhe do lançamento. Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Com `dismissible={false}`, ignora o `Esc` e o clique no overlay e desabilita o "×" (o modal "Novo lançamento" usa isso durante o envio). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
+| `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Opcionalmente, `icon` (à esquerda do título), `subtitle` (linha abaixo do título), `titleAction` (elemento ao lado do título, fora do `h2`, como o "?" das ajudas), `size` (`md`, padrão, ou `sm`: janela pequena centralizada também no mobile, usada pelas ajudas) e `closeButton={false}` (sem o "×"). Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Com `dismissible={false}`, ignora o `Esc` e o clique no overlay e desabilita o "×" (o modal "Novo lançamento" usa isso durante o envio). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `Pill` | Botão em pílula com `aria-pressed`; pressionado, fica preto (`bg-brand`). Usado nos atalhos do seletor de período e nos filtros de tipo do Extrato. No mobile, tem no mínimo 44px de altura |
 | `Breadcrumb` | Trilha de navegação: recebe `items` (`{ label, to }`, os níveis acima, como links dentro de `<nav aria-label="Você está em">`) e, como `children`, o nível atual (o `h1` da tela). No mobile, só o último link aparece |
 | `FileField` | Área tracejada que abre o seletor de arquivo. Recebe `fileName` (o que mostrar), `onSelect(file)`, `onRemove()`, `replaceable` (mostra "Trocar" ao lado de "Remover"), `preparing`/`preparingLabel` (spinner no lugar da área, com `aria-disabled`, sem perder o foco), `disabled` e `error`. Ao escolher ou remover, o foco vai para o controle que aparece no lugar (o de "preparando", depois "Trocar"/"Remover", ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
+| `Tag` | Etiqueta em pílula, sem interação, com `tone`: `owed` (âmbar), `success` (verde) e `neutral` (cinza). Usada nas etiquetas da Cantina |
+| `InfoButton` | Botão "?" que abre a janela de ajuda (`title`, `paragraphs`, "Entendi"). Ver [Ajudas "?"](#ajudas-) |
 | `Alert` | Ganhou `action` (opcional): um elemento à direita da mensagem, como o botão "Tentar novamente" do dashboard. Sem `children`, não renderiza nada |
 | `Skeleton` | Placeholder cinza (`bg-line`, `aria-hidden`). Por padrão é inline, com 0.8em de altura, para ocupar uma linha de texto sem mudar a altura dela; com `inline={false}`, o tamanho vem todo do `className` ou do `style`. Pulsa só dentro de um elemento com `aria-busy="true"` e sem `prefers-reduced-motion` |
 
@@ -579,7 +710,7 @@ O Tailwind é importado em `src/styles/index.css`, que também define os tokens 
 |---|---|---|
 | Fonte | `--font-sans` (Inter) | `font-sans` |
 | Cores | `page`, `frame`, `card`, `ink`, `ink-muted`, `ink-disabled`, `brand`, `on-brand`, `line`, `field`, `focus`, `danger`, `danger-soft`, `success`, `disabled`, `chip` | `bg-brand`, `text-ink-muted`, `border-danger` |
-| Cores do dashboard | `success-soft` (ícone de entrada), `out-soft` (ícone de saída), `chart-out` (barra de saída), `cantina` e `cantina-soft` (ícone "C"), `owed` e `owed-soft` (bloco "A receber") | `bg-success-soft`, `bg-chart-out`, `text-owed` |
+| Cores do dashboard | `success-soft` (ícone de entrada), `out-soft` (ícone de saída), `chart-out` (barra de saída), `cantina` e `cantina-soft` (ícone "C"), `owed` e `owed-soft` (bloco "A receber" e etiquetas "em aberto"), `info` e `info-soft` (linha "já deve" do campo de fiado) | `bg-success-soft`, `bg-chart-out`, `text-owed` |
 | Raios | `--radius-field` (14px), `--radius-card` (28px), `--radius-panel` (20px, cards do dashboard) | `rounded-field`, `rounded-card`, `rounded-panel` |
 | Sombras | `--shadow-overlay`, `--shadow-nav` (barra inferior), `--shadow-sheet` (rodapé do bottom sheet), `--shadow-fab` (botão "Novo" no mobile) | `shadow-overlay`, `shadow-nav` |
 | Breakpoint | `--breakpoint-desktop` (900px): layout de desktop da área logada | `desktop:flex-row`, `max-desktop:hidden` |
@@ -617,12 +748,12 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17) e do #38 (issue #19) e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17), do #38 (issue #19) e do #42 (issue #21) e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Fiados reais (a API da Cantina existe, mas a tela ainda não: #21; ver [Fiados (mock)](#fiados-mock)).
-- Telas de Tabelas, Cantina, Configurações e Minha conta (hoje são a `ComingSoonPage`). "Abrir cantina" leva para a da Cantina.
+- Telas de Tabelas, Configurações e Minha conta (hoje são a `ComingSoonPage`).
+- Editar ou excluir uma cantina ou um fiado, desfazer um recebimento ou um perdão e renomear uma pessoa (a API também não tem).
 - Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
 - Trocar ou remover o comprovante de um lançamento da Cantina pela tela (só anexar, quando não há).
 - Tema escuro.
@@ -635,5 +766,6 @@ Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17) e do #3
 - [API: autenticação](api/auth.md)
 - [API: lançamentos](api/transactions.md)
 - [API: comprovantes](api/attachments.md)
+- [API: cantinas](api/canteens.md)
 - [API: erros](api/errors.md)
 - [Índice da documentação](README.md)

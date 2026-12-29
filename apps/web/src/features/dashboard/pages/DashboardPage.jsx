@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import { currentMonth, monthKey } from '../../../lib/date.js'
 import { formatMonthLong, formatMonthShort } from '../../../lib/format.js'
-import { useFiados } from '../../cantina/hooks/useFiados.js'
-import { summarizeFiados } from '../../cantina/utils/fiadosSummary.js'
 import { usePeriod } from '../../period/hooks/usePeriod.js'
 import { useTransactionDetails } from '../../transactions/hooks/useTransactionDetails.js'
 import { useTransactionFormModal } from '../../transactions/hooks/useTransactionFormModal.js'
@@ -20,7 +18,6 @@ export default function DashboardPage() {
   const { openNewTransaction } = useTransactionFormModal()
   const { openTransactionDetails } = useTransactionDetails()
   const { period, setPeriod } = usePeriod()
-  const fiados = useFiados()
   const { year, month } = currentMonth()
   const { data, loading, error, retrying, retry } = useDashboardData(monthKey(year, month), period)
   const closing = data?.closingKey === closingKey(period) ? data.closing : null
@@ -34,7 +31,6 @@ export default function DashboardPage() {
     hadError.current = error
   }, [error])
 
-  const fiadosSummary = useMemo(() => summarizeFiados(fiados), [fiados])
   const periodLabel = formatMonthShort(year, month)
 
   return (
@@ -59,7 +55,7 @@ export default function DashboardPage() {
           <StatCards monthName={formatMonthLong(month)} totals={data?.totals} />
           <CashFlowChart weeks={data?.weeks} periodLabel={periodLabel} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
-            <FiadosCard summary={fiadosSummary} />
+            <FiadosCard debtors={data?.debtors} />
             <ClosingCard period={period} onPeriodChange={setPeriod} closing={closing} />
           </div>
         </div>

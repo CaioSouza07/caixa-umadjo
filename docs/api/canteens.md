@@ -4,7 +4,7 @@ Endpoints da Cantina: cantinas (`/canteens`), pessoas que pegaram fiado (`/debto
 
 Uma **cantina** é um evento (ex.: "Culto de jovens", 16/11) em que se vendeu comida. Parte foi paga na hora e entra no caixa; parte ficou **fiada**, anotada por pessoa, e só entra no caixa quando a pessoa paga.
 
-O front ainda não usa esta API: a tela da Cantina (`/cantina`) é "Em construção" e os fiados do dashboard continuam mock em memória até a #21 ([Front: fiados (mock)](../frontend.md#fiados-mock)).
+O front usa esta API na tela da Cantina (`/cantina`, `/cantina?aba=fiados` e `/cantina/:id`) e no card de fiados do dashboard ([Front: Cantina](../frontend.md#cantina-cantina)).
 
 ## Regras gerais
 
@@ -289,7 +289,7 @@ curl -s -X POST "http://localhost:8080/debtors/<id da pessoa>/forgive-all" -H "A
 - **Fiados do mesmo `POST` não têm ordem de digitação.** Os fiados criados juntos ganham o mesmo `created_at`; no detalhe, entre eles, a ordem segue o id (estável, mas arbitrária).
 - **Caractere nulo (`U+0000`) responde `500`**, como em `/transactions`: o PostgreSQL não aceita esse caractere em texto, e a API não o recusa antes (nome do evento, nome da pessoa e descrição do fiado, e o `q` das sugestões). A transação é desfeita: não sobra cantina, pessoa nem lançamento pela metade.
 - **Nome só com acentos combinantes soltos** (ex.: `U+0301` sem letra) passa na validação e vira uma pessoa com nome normalizado vazio, compartilhada por todos os nomes nessa situação.
-- **`canteenId` nulo no receber tudo com vários fiados da mesma cantina.** O `canteenId` só é preenchido quando o `FIADO` quitou um fiado só; com dois ou mais, fica `null` mesmo que todos sejam da mesma cantina, e o "Abrir cantina" do detalhe não tem uma cantina para abrir.
+- **`canteenId` nulo no receber tudo com vários fiados da mesma cantina.** O `canteenId` só é preenchido quando o `FIADO` quitou um fiado só; com dois ou mais, fica `null` mesmo que todos sejam da mesma cantina, e o "Abrir cantina" do detalhe leva à lista (`/cantina`), não ao detalhe.
 - **Número em formato de texto é aceito**, como em `/transactions`: `"amountCents": "1400"` vale `1400`.
 - **O nome da pessoa não muda.** Um erro de digitação no primeiro cadastro fica no nome exibido; só a grafia normalizada é usada para reaproveitar a pessoa.
 

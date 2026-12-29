@@ -21,6 +21,10 @@ export function todayISO(now = new Date()) {
   return `${year}-${month}-${day}`
 }
 
+export function appDateISO(instant) {
+  return todayISO(new Date(instant))
+}
+
 export function currentMonth(now = new Date()) {
   const { year, month } = appDateParts(now)
   return { year: Number(year), month: Number(month) }
