@@ -118,9 +118,18 @@ function ManualDetailsModal({ transaction: initial, onClose }) {
         cardRef={cardRef}
         disabled={deleting}
       />
-      <p aria-live="polite" className="sr-only">
-        {confirming && !deleting ? 'Ative "Confirmar exclusão" para excluir o lançamento.' : ''}
-      </p>
+      <div aria-live="polite" className="empty:hidden">
+        {confirming && !deleting && (
+          <>
+            {transaction.receipt && (
+              <p className="m-0 rounded-field bg-danger-soft px-3.5 py-3 text-[13px] font-semibold text-danger">
+                O comprovante também será excluído.
+              </p>
+            )}
+            <span className="sr-only">Ative "Confirmar exclusão" para excluir o lançamento.</span>
+          </>
+        )}
+      </div>
     </Modal>
   )
 }
