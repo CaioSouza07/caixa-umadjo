@@ -16,5 +16,6 @@ public record TransactionResponse(
     long amountCents,
     Instant createdAt,
     Instant updatedAt,
-    ReceiptResponse receipt
+    ReceiptResponse receipt,
+    UUID canteenId
 ) {}

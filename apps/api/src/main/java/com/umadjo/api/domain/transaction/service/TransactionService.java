@@ -2,16 +2,20 @@ package com.umadjo.api.domain.transaction.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -25,7 +29,9 @@ import com.umadjo.api.domain.transaction.dto.TransactionSummaryResponse;
 import com.umadjo.api.domain.transaction.entity.Transaction;
 import com.umadjo.api.domain.transaction.entity.TransactionOrigin;
 import com.umadjo.api.domain.transaction.entity.TransactionType;
+import com.umadjo.api.domain.transaction.mapper.DescriptionNormalizer;
 import com.umadjo.api.domain.transaction.mapper.TransactionMapper;
+import com.umadjo.api.domain.transaction.repository.CanteenLink;
 import com.umadjo.api.domain.transaction.repository.DailyTotals;
 import com.umadjo.api.domain.transaction.repository.MonthlyTotals;
 import com.umadjo.api.domain.transaction.repository.TransactionRepository;
@@ -59,9 +65,29 @@ public class TransactionService {
         return mapper.toResponse(repository.save(transaction));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Transaction createGenerated(LocalDate date, String description, TransactionType type, TransactionOrigin origin,
+            long amountCents) {
+        if (origin == TransactionOrigin.MANUAL) {
+            throw new IllegalArgumentException("Lançamento gerado não pode ter origin MANUAL");
+        }
+        String normalized = DescriptionNormalizer.normalize(description);
+        Transaction transaction = new Transaction();
+        transaction.setDate(date);
+        transaction.setDescription(normalized);
+        transaction.setDescriptionSearch(DescriptionNormalizer.toSearchKey(normalized));
+        transaction.setType(type);
+        transaction.setOrigin(origin);
+        transaction.setAmountCents(amountCents);
+        Instant now = now();
+        transaction.setCreatedAt(now);
+        transaction.setUpdatedAt(now);
+        return repository.save(transaction);
+    }
+
     @Transactional(readOnly = true)
     public TransactionResponse findById(UUID id) {
-        return mapper.toResponse(load(id));
+        return toResponse(load(id));
     }
 
     @Transactional
@@ -91,7 +117,7 @@ public class TransactionService {
         if (previous != null) {
             attachmentService.delete(previous);
         }
-        return mapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -123,7 +149,7 @@ public class TransactionService {
 
         Page<Transaction> result = repository.findAll(Specification.allOf(filters), PageRequest.of(page, size, ORDER));
         return new TransactionPageResponse(
-                result.getContent().stream().map(mapper::toResponse).toList(),
+                toResponses(result.getContent()),
                 page,
                 size,
                 result.getTotalElements(),
@@ -141,6 +167,24 @@ public class TransactionService {
                 ? repository.sumByDay(range.startDate(), range.endDate())
                 : List.of();
         return TransactionSummaryCalculator.calculate(range, periodOpeningCents, currentBalanceCents, monthlyTotals, dailyTotals);
+    }
+
+    private TransactionResponse toResponse(Transaction transaction) {
+        return toResponses(List.of(transaction)).get(0);
+    }
+
+    private List<TransactionResponse> toResponses(List<Transaction> transactions) {
+        List<UUID> generatedIds = transactions.stream()
+                .filter(transaction -> !transaction.isManual())
+                .map(Transaction::getId)
+                .toList();
+        Map<UUID, UUID> canteenIds = generatedIds.isEmpty()
+                ? Map.of()
+                : repository.findCanteenLinks(generatedIds).stream()
+                        .collect(Collectors.toMap(CanteenLink::getTransactionId, CanteenLink::getCanteenId, (first, second) -> first));
+        return transactions.stream()
+                .map(transaction -> mapper.toResponse(transaction, canteenIds.get(transaction.getId())))
+                .toList();
     }
 
     private Transaction load(UUID id) {

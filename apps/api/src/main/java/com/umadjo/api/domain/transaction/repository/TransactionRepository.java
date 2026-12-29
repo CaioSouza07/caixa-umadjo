@@ -1,6 +1,7 @@
 package com.umadjo.api.domain.transaction.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,4 +59,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
             ORDER BY 1
             """, nativeQuery = true)
     List<DailyTotals> sumByDay(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Query(value = """
+            SELECT c.transaction_id AS "transactionId", c.id AS "canteenId"
+            FROM canteens c
+            WHERE c.transaction_id IN (:ids)
+            UNION ALL
+            SELECT f.payment_transaction_id AS "transactionId", (ARRAY_AGG(f.canteen_id))[1] AS "canteenId"
+            FROM fiados f
+            WHERE f.payment_transaction_id IN (:ids)
+            GROUP BY f.payment_transaction_id
+            HAVING COUNT(*) = 1
+            """, nativeQuery = true)
+    List<CanteenLink> findCanteenLinks(@Param("ids") Collection<UUID> ids);
 }

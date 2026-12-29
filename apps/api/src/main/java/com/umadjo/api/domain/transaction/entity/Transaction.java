@@ -30,6 +30,8 @@ import lombok.Setter;
 @Setter
 public class Transaction {
 
+    public static final int DESCRIPTION_MAX_LENGTH = 200;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -37,10 +39,10 @@ public class Transaction {
     @Column(nullable = false)
     private LocalDate date;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false, length = DESCRIPTION_MAX_LENGTH)
     private String description;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false, length = DESCRIPTION_MAX_LENGTH)
     private String descriptionSearch;
 
     @Enumerated(EnumType.STRING)

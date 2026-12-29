@@ -47,7 +47,19 @@ class TransactionMapperTest {
                 TransactionOrigin.CANTINA, 1500L, created, updated, null);
 
         assertThat(mapper.toResponse(transaction)).isEqualTo(new TransactionResponse(id, LocalDate.of(2026, 11, 15), "Venda",
-                TransactionType.CANTINA, TransactionOrigin.CANTINA, 1500L, created, updated, null));
+                TransactionType.CANTINA, TransactionOrigin.CANTINA, 1500L, created, updated, null, null));
+    }
+
+    @Test
+    @DisplayName("toResponse com canteenId: devolve a cantina ligada ao lançamento")
+    void toResponseWithCanteenId() {
+        var canteenId = UUID.randomUUID();
+        var created = Instant.parse("2026-11-15T13:00:00Z");
+        var transaction = new Transaction(UUID.randomUUID(), LocalDate.of(2026, 11, 15), "Cantina — Culto", "cantina — culto",
+                TransactionType.CANTINA, TransactionOrigin.CANTINA, 1500L, created, created, null);
+
+        assertThat(mapper.toResponse(transaction, canteenId).canteenId()).isEqualTo(canteenId);
+        assertThat(mapper.toResponse(transaction).canteenId()).isNull();
     }
 
     @Test

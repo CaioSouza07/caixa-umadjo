@@ -37,8 +37,13 @@ import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
 import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
+import com.umadjo.api.infra.exception.exceptions.CanteenNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.DebtorNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.FiadoAlreadyResolvedException;
+import com.umadjo.api.infra.exception.exceptions.FiadoNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.NoOpenFiadosException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
 import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
@@ -89,6 +94,33 @@ class GlobalExceptionHandlerTest {
 
         assertError(response, HttpStatus.BAD_REQUEST, "Corpo da requisição inválido");
         assertThat(response.getBody().details()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("cantina, pessoa ou fiado inexistente: 404 com a mensagem da exceção")
+    void canteenResourceNotFound() {
+        List<RuntimeException> notFound = List.of(
+                new CanteenNotFoundException("Cantina não encontrada"),
+                new DebtorNotFoundException("Pessoa não encontrada"),
+                new FiadoNotFoundException("Fiado não encontrado"));
+
+        for (RuntimeException ex : notFound) {
+            assertThat(handlerChosenBySpringFor(ex)).as(ex.getClass().getSimpleName()).isEqualTo("handleCanteenResourceNotFound");
+            assertError(handler.handleCanteenResourceNotFound(ex), HttpStatus.NOT_FOUND, ex.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("fiado já resolvido ou pessoa sem fiado aberto: 409 com a mensagem da exceção")
+    void fiadoConflict() {
+        List<RuntimeException> conflicts = List.of(
+                new FiadoAlreadyResolvedException("Este fiado já foi resolvido."),
+                new NoOpenFiadosException("Nenhum fiado em aberto para esta pessoa."));
+
+        for (RuntimeException ex : conflicts) {
+            assertThat(handlerChosenBySpringFor(ex)).as(ex.getClass().getSimpleName()).isEqualTo("handleFiadoConflict");
+            assertError(handler.handleFiadoConflict(ex), HttpStatus.CONFLICT, ex.getMessage());
+        }
     }
 
     @Test

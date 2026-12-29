@@ -1,5 +1,7 @@
 package com.umadjo.api.domain.transaction.mapper;
 
+import java.util.UUID;
+
 import org.springframework.stereotype.Component;
 
 import com.umadjo.api.domain.attachment.entity.Attachment;
@@ -22,6 +24,10 @@ public class TransactionMapper {
     }
 
     public TransactionResponse toResponse(Transaction transaction) {
+        return toResponse(transaction, null);
+    }
+
+    public TransactionResponse toResponse(Transaction transaction, UUID canteenId) {
         return new TransactionResponse(
                 transaction.getId(),
                 transaction.getDate(),
@@ -31,7 +37,8 @@ public class TransactionMapper {
                 transaction.getAmountCents(),
                 transaction.getCreatedAt(),
                 transaction.getUpdatedAt(),
-                toReceiptResponse(transaction.getReceipt()));
+                toReceiptResponse(transaction.getReceipt()),
+                canteenId);
     }
 
     public ReceiptResponse toReceiptResponse(Attachment receipt) {
