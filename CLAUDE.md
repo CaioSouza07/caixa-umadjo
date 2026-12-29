@@ -28,7 +28,8 @@ em `docs/adr/`, tudo no mesmo PR.
 - Scripts em `scripts/` (bash; rodar no WSL, de qualquer pasta):
   - `up.sh` → sobe API + front (e o banco, se preciso) · `down.sh` → para API + front, banco segue
   - `db-up.sh` → sobe só o banco · `db-down.sh` → para tudo, mantém os dados
-  - `db-purge.sh` → para tudo e apaga o volume do banco (pede confirmação; `-y` pula)
+  - `db-purge.sh` → para tudo e apaga os volumes do banco e dos comprovantes (`uploads-data`), o que é esperado;
+    pede confirmação (`-y` pula). Não apaga `apps/api/data/uploads` (comprovantes da API rodando local)
   - `logs.sh [api|web|postgres]` → segue os logs (sem argumento: todos)
   - `status.sh` → containers do projeto e se estão healthy
   - `db-psql.sh [args do psql]` → psql dentro do container (ex.: `-c "select ..."`)

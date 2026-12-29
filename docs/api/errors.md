@@ -47,10 +47,10 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `409` | `E-mail informado já cadastrado` | Cadastro com e-mail repetido |
 | `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` (o comprovante pode ser enviado e removido em qualquer `origin`) |
 | `410` | `Comprovante arquivado no backup <arquivo>.` | Download de comprovante cujo arquivo foi arquivado num backup (#24) |
-| `413` | `Arquivo muito grande: o máximo é 5 MB.` | Comprovante maior que 5 MB (limite do multipart ou conferência no service) |
+| `413` | `Arquivo muito grande: o máximo é 5 MB.` | Comprovante maior que 5 MB (limite do multipart ou conferência no service). Também sai para um nome de arquivo muito longo, mesmo com o arquivo pequeno ([limitações conhecidas](attachments.md#limitações-conhecidas)) |
 | `415` | `Content-Type não suportado` | Corpo sem `Content-Type: application/json` |
 | `500` | `Erro interno no servidor` | Falha do storage de anexos (rede, credencial, provedor fora do ar); a causa e a chave vão para o log da API |
-| `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API. Algumas entradas malformadas ainda caem aqui em vez de `400` ([limitações conhecidas](transactions.md#limitações-conhecidas)) |
+| `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API. Algumas entradas malformadas ainda caem aqui em vez de `400` ([limitações conhecidas](transactions.md#limitações-conhecidas)), assim como pedidos simultâneos no mesmo comprovante ([limitações conhecidas](attachments.md#limitações-conhecidas)) |
 
 Os erros de período vêm com `details` vazio.
 

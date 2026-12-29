@@ -347,7 +347,7 @@ O `TransactionDetailsProvider` expõe `openTransactionDetails(transaction)` pelo
 
 - **Cabeçalho**: ícone do tipo, descrição (`h2`, título da janela) e "Entrada · 15/11/2026" (ou "Saída", "Cantina").
 - **Valor**: linha "Valor" com o valor grande, com sinal e cor.
-- **Comprovante**: por enquanto sempre "Sem comprovante anexado." (o anexo vem na issue de comprovantes).
+- **Comprovante**: por enquanto sempre "Sem comprovante anexado.", mesmo que o lançamento tenha `receipt` na API ([API: comprovantes](api/attachments.md), #36). Ver, baixar e anexar vêm na issue de comprovantes do front (#19).
 - **`origin` `MANUAL`**: botões **Excluir** e **Editar** (empilhados no mobile).
 - **`origin` `CANTINA` ou `FIADO`**: o texto "Este valor veio da Cantina. Para mudar, edite pela tela Cantina." e o botão "Abrir cantina" (link para `/cantina`, que fecha a janela). Sem Editar e sem Excluir.
 
@@ -390,6 +390,7 @@ Do #32, apontadas no PR, no code review e no QA e aceitas para o merge:
 - Trocar o período do Fechamento refaz também o resumo do mês e os últimos lançamentos (são buscados juntos); se essa busca falhar, o painel todo mostra o alerta de erro.
 - O detalhe mostra os dados da linha clicada, sem buscar o lançamento de novo. Uma mudança feita em outra aba só aparece ao recarregar a lista; editar ou excluir um lançamento que mudou de origem nesse meio-tempo responde `409`, mostrado na janela.
 - O "Desfazer" da exclusão recria o lançamento com outro `id` e um `createdAt` novo: entre lançamentos da mesma data, ele passa a aparecer primeiro na lista.
+- O "Desfazer" da exclusão não traz de volta o comprovante. Desde o #36, `DELETE /transactions/{id}` apaga também o comprovante (linha e arquivo), e o `POST` do "Desfazer" recria o lançamento com `receipt: null`. Hoje só acontece com comprovante enviado direto pela API, porque o front ainda não envia comprovantes (#19).
 - Se a página seguinte do "Carregar mais" e uma recarga pelo `version` acontecerem ao mesmo tempo, a resposta do "Carregar mais" é descartada e é preciso clicar de novo.
 - O campo de busca do Extrato só lê `busca` da URL ao abrir a tela. Se a URL mudar com o Extrato aberto, o campo não acompanha. Exemplo: em `/extrato?tipo=OUT&busca=aluguel`, clicar em "Extrato" no menu leva a `/extrato` sem parâmetros; o período se mantém (vem do período compartilhado) e o tipo volta para Todos, mas o campo continua com "aluguel" e grava a busca de novo na URL. O resultado é `?busca=aluguel&de=…&ate=…`: a busca fica e o tipo, não.
 - A busca não tem limite de tamanho: nem o campo (sem `maxLength`) nem o `busca` da URL são cortados, e o texto vai inteiro para o `q` da API, que também não limita. Como a descrição tem no máximo 120 caracteres, uma busca mais longa que isso (sem contar espaços repetidos, que a API junta) não encontra nenhum lançamento. Com um link de busca muito longa (no QA, 30.000 caracteres), o nginx do front no Docker responde `414 Request-URI Too Large` ao carregar a página, e a tela fica em branco; com 7.000 caracteres, a tela funciona.
