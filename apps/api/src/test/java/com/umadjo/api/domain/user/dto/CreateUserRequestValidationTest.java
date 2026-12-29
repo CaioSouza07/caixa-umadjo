@@ -72,37 +72,57 @@ class CreateUserRequestValidationTest {
                 .contains("E-mail pode ter no máximo 254 caracteres");
     }
 
-    @Test
-    @DisplayName("senha com menos de 6 caracteres é inválida")
-    void passwordTooShort() {
-        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "12345", null), "password"))
-                .containsExactly("Senha deve ter no mínimo 6 caracteres");
-        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "123456", null))).isEmpty();
-    }
-
+    private static final String PASSWORD_TOO_SHORT = "A senha precisa ter pelo menos 8 caracteres.";
+    private static final String PASSWORD_LETTERS_AND_DIGITS = "A senha precisa ter letras e números.";
     private static final String PASSWORD_TOO_LONG =
             "Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)";
 
     @Test
-    @DisplayName("senha com exatamente 72 bytes passa, em ASCII (72 'x') ou com acentos (36 'ç')")
+    @DisplayName("senha ausente ou vazia é obrigatória")
+    void passwordRequired() {
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", null, null), "password"))
+                .containsExactly("Senha é obrigatória");
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "", null), "password"))
+                .containsExactlyInAnyOrder("Senha é obrigatória", PASSWORD_TOO_SHORT);
+    }
+
+    @Test
+    @DisplayName("senha com 7 caracteres é inválida, com 8 é válida")
+    void passwordMinLength() {
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "senha12", null), "password"))
+                .containsExactly(PASSWORD_TOO_SHORT);
+        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "senha123", null))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("senha sem letras ou sem números é inválida")
+    void passwordLettersAndDigits() {
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "abcdefgh", null), "password"))
+                .containsExactly(PASSWORD_LETTERS_AND_DIGITS);
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "12345678", null), "password"))
+                .containsExactly(PASSWORD_LETTERS_AND_DIGITS);
+    }
+
+    @Test
+    @DisplayName("senha com exatamente 72 bytes passa, em ASCII ou com acentos")
     void passwordWithExactly72BytesIsValid() {
-        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "x".repeat(72), null))).isEmpty();
-        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "ç".repeat(36), null))).isEmpty();
+        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "x".repeat(71) + "1", null))).isEmpty();
+        assertThat(invalidFields(new CreateUserRequest("A", "a@b.com", "ç".repeat(35) + "a1", null))).isEmpty();
     }
 
     @Test
     @DisplayName("senha com 73 bytes falha com a mensagem em bytes")
     void passwordWith73BytesIsInvalid() {
-        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "x".repeat(73), null), "password"))
+        assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", "x".repeat(72) + "1", null), "password"))
                 .containsExactly(PASSWORD_TOO_LONG);
     }
 
     @Test
     @DisplayName("senha com até 72 caracteres, mas mais de 72 bytes por causa de acentos ou emojis, falha com a mensagem em bytes")
     void multibytePasswordUnder72CharsButOver72BytesIsInvalid() {
-        String oneAccentOver = "x".repeat(71) + "é";
-        String accents = "ç".repeat(37);
-        String emojis = "😀".repeat(19);
+        String oneAccentOver = "x".repeat(70) + "1é";
+        String accents = "ç".repeat(36) + "1";
+        String emojis = "😀".repeat(18) + "a1";
 
         assertThat(oneAccentOver).hasSize(72);
         assertThat(accents.codePointCount(0, accents.length())).isLessThanOrEqualTo(72);
@@ -114,5 +134,11 @@ class CreateUserRequestValidationTest {
                 .containsExactly(PASSWORD_TOO_LONG);
         assertThat(messagesFor(new CreateUserRequest("A", "a@b.com", emojis, null), "password"))
                 .containsExactly(PASSWORD_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("toString não expõe a senha")
+    void toStringHidesPassword() {
+        assertThat(new CreateUserRequest("A", "a@b.com", "segredo123", null).toString()).doesNotContain("segredo123");
     }
 }
