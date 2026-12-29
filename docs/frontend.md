@@ -241,7 +241,6 @@ O `TransactionFormProvider` guarda se o modal está aberto e expõe, pelo hook `
 | Valor (R$) | `inputMode="decimal"`, aceita `25`, `25,5` e `1.234,56` (`parseDecimalBR`) | `Informe um valor maior que zero, por exemplo 25,00.` |
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
 | Data | `type="date"`, padrão hoje, `max` = hoje, com "hoje" no fuso `America/Sao_Paulo` (`todayISO()` de `lib/date.js`, igual à API). Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação), com a mesma mensagem da API | `Informe a data do lançamento.` / `A data não pode ser no futuro.` |
-
 | Comprovante | Opcional. Área tracejada "Tirar foto ou **escolher arquivo** · PDF, JPG ou PNG" (`FileField`), ver [Comprovante no modal](#comprovante-no-modal) | `Envie um arquivo PDF, JPG ou PNG.` / `O arquivo pode ter no máximo 5 MB.` |
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
@@ -262,7 +261,7 @@ O campo fica no fim do formulário, no modo novo e no de edição. O `<input typ
 
 Ao escolher um arquivo (`useReceiptPicker`):
 
-1. **Tipo**: pelo `type` do arquivo (ou pela extensão, se o navegador não informar o tipo). Fora de PDF, JPEG e PNG: `Envie um arquivo PDF, JPG ou PNG.`, e o campo continua com o que tinha antes.
+1. **Tipo**: pelo `type` do arquivo (ou pela extensão, só se o navegador não informar o tipo; `receiptFileType`). Fora de PDF, JPEG e PNG: `Envie um arquivo PDF, JPG ou PNG.`, e o campo continua com o que tinha antes.
 2. **Compressão** (só JPEG e PNG, ver [Compressão de imagem](#compressão-de-imagem)): enquanto roda, o campo mostra um spinner com "Preparando imagem…" e o botão de salvar fica desabilitado. `Esc` e "Cancelar" continuam fechando o modal; o resultado de uma compressão que termina depois disso é descartado.
 3. **Tamanho**, já depois da compressão: acima de 5 MB (5 × 1024 × 1024 bytes, o mesmo limite da API): `O arquivo pode ter no máximo 5 MB.`. Arquivo vazio: `Selecione um arquivo.` (a mesma mensagem da API). Nada é enviado: acima de 6 MB a requisição pode ficar pendurada em alguns ambientes, então o front nunca manda arquivo acima do limite.
 
@@ -283,13 +282,13 @@ Foco: ao escolher, o foco vai para o controle que aparece no lugar (o "Preparand
 
 **Envios repetidos.** O salvar ignora um segundo envio enquanto o primeiro está em andamento (inclusive um duplo clique antes de o botão ficar desabilitado), e os controles do campo ficam desabilitados durante o envio. O "Anexar comprovante" do detalhe também só aceita um envio por vez. A API não trava pedidos simultâneos no mesmo comprovante (deixaria anexo órfão ou responderia `500`, ver [API: limitações](api/attachments.md#limitações-conhecidas)).
 
-**Nome do arquivo.** O nome vai no cabeçalho da parte do multipart. Acima de uns 430 bytes, a API responde um `413` enganoso; por isso o front corta o nome enviado em 200 bytes UTF-8, mantendo a extensão (`uploadFileName`). A API ainda corta o nome salvo em 150 caracteres.
+**Nome do arquivo.** O nome vai no cabeçalho da parte do multipart. Acima de uns 430 bytes, a API responde um `413` enganoso; por isso o front corta o nome enviado em 200 bytes UTF-8, mantendo a extensão (`uploadFileName`). A API ainda corta o nome salvo em 150 caracteres, pelo fim: um nome com mais de 150 caracteres fica salvo sem a extensão (ver [Limitações conhecidas](#limitações-conhecidas)).
 
 #### Compressão de imagem
 
-`compressImage(file)`, em `src/lib/image.js` (fica em `lib/` para ser reaproveitada pelos anexos das Tabelas, #26), recebe um `File` e devolve um `File`, sem biblioteca:
+`compressImage(file)`, em `src/lib/image.js` (fica em `lib/` para ser reaproveitada pelos anexos das Tabelas, #26), recebe um `File` e devolve um `File`, sem biblioteca. Por que a compressão é no navegador: [ADR 0012](adr/0012-compressao-de-imagem-no-navegador.md).
 
-- Só para JPEG e PNG. PDF (e qualquer outro tipo) volta como está, byte a byte.
+- Só para JPEG e PNG, pelo `file.type`. PDF (e qualquer outro tipo, inclusive um arquivo sem `type`) volta como está, byte a byte.
 - Lê com `createImageBitmap(file, { imageOrientation: 'from-image' })`, para respeitar a rotação do EXIF (foto de celular tirada em pé).
 - Reduz para no máximo **1600 px no maior lado** (não amplia imagem menor), num `canvas` com fundo branco (PNG com transparência não fica preto), e exporta com `canvas.toBlob(…, 'image/jpeg', 0.8)`. PNG também vira JPEG.
 - Mantém o nome, trocando a extensão para `.jpg` (`foto.png` → `foto.jpg`).
@@ -473,14 +472,19 @@ Do #34 (issue #17, Relatório), apontadas no PR, no code review e no QA e aceita
 - Se uma recarga falhar depois que o relatório já carregou (pelo `version`, depois de criar, editar ou excluir um lançamento, ou no "Tentar novamente"), a tela mostra o alerta mas mantém os valores anteriores, e o "Imprimir / PDF" continua habilitado. Como o alerta é `print:hidden`, o PDF sai com os dados antigos e sem nenhum aviso. Um "Tentar novamente" que dê certo corrige. O mesmo acontece durante uma recarga pelo `version` ainda em andamento, até a resposta chegar, e com o Ctrl+P, que não passa pelo botão e imprime o que estiver na tela.
 - A impressão depende do navegador: margens, cabeçalho e rodapé do navegador (data, URL e número da página) e "Gráficos de plano de fundo" seguem o que estiver marcado na janela de impressão. Foram conferidos o PDF do Chromium e o WebKit com a mídia `print` emulada; Safari, Firefox e impressoras reais não foram testados.
 
-Do #38 (issue #19, comprovantes), apontadas no PR:
+Do #38 (issue #19, comprovantes), apontadas no PR, no code review e no QA e aceitas para o merge:
 
 - O "Desfazer" da exclusão recria o lançamento por `POST` e o comprovante não volta (a API já apagou o arquivo); a confirmação e o toast do "Desfazer" avisam disso. O mesmo vale para o "Desfazer" de "Lançamento atualizado.": ele volta só os campos, não um comprovante trocado ou removido. O "Desfazer" de "Entrada … registrada." exclui o lançamento e, com ele, o comprovante.
 - Ao criar com comprovante, o `version` sobe duas vezes (depois do `POST` e depois do upload), então a tela aberta busca os dados duas vezes; a primeira resposta é descartada se a segunda busca já começou.
 - A compressão roda na thread principal (decodificar e desenhar no `canvas`). Com uma foto muito grande num celular mais simples, a tela pode travar por um instante ou a decodificação pode falhar por falta de memória; aí vai o original, se couber em 5 MB. Não foi medido em aparelho real.
 - A compressão depende de `createImageBitmap` e `canvas.toBlob`. Num navegador sem suporte, a foto vai sem compressão, e uma foto com mais de 5 MB é recusada no campo.
 - A aba de "tela cheia" mostra um `blob:` do próprio front. Depois que a janela de detalhe fecha, o URL é liberado: recarregar essa aba não funciona mais (o arquivo já aberto continua na tela).
-- Não foi testado com a câmera de um celular real, só com o modo dispositivo do Chrome (390 px, toque) e arquivos gerados com rotação EXIF.
+- Nome de arquivo com mais de 150 caracteres perde a extensão. O front corta o nome enviado em 200 bytes UTF-8 mantendo a extensão (`MAX_UPLOAD_NAME_BYTES`), mas a API guarda no máximo 150 caracteres e corta o fim (`AttachmentService.sanitizeName`). No QA, `aaaa…a-nota.pdf` com 309 caracteres ficou salvo como 150 `a`, sem `.pdf`. O tipo salvo continua certo (vem do conteúdo), então o detalhe mostra o ícone ou a miniatura certos, mas o "Baixar" usa esse nome e o arquivo pode ser salvo sem extensão.
+- O tipo vem do `type` informado pelo navegador; a extensão só é usada quando o `type` vem vazio. Um `type` fora da lista é recusado com `Envie um arquivo PDF, JPG ou PNG.` mesmo com o arquivo certo: `image/jpg` e `image/pjpeg` num `.jpg`, ou `application/octet-stream` num `.pdf`. Já um arquivo com `type` vazio e extensão `.jpg` ou `.png` é aceito, mas não é comprimido (`compressImage` olha só o `file.type`): vai o original, e acima de 5 MB é recusado no campo.
+- O `404` de uma remoção repetida é reconhecido pelo texto: `isReceiptAlreadyRemoved` compara o `message` com `Comprovante não encontrado` (`RECEIPT_NOT_FOUND_MESSAGE`, cópia de `AttachmentService.NOT_FOUND`), porque o `404 Lançamento não encontrado` vem com o mesmo `code`. Se o texto mudar na API, a remoção repetida passa a aparecer como erro no campo.
+- Em `useReceiptPicker`, se uma segunda escolha chega enquanto a primeira imagem ainda está sendo comprimida e a segunda é um PDF, o estado "Preparando imagem…" não é zerado e o botão de salvar fica desabilitado até o modal fechar. Pela tela não dá para chegar nisso (o campo fica `aria-disabled` durante o preparo); o QA só reproduziu com duas seleções programáticas seguidas.
+- Salvar a edição sem mudar nada ainda faz o `PUT /transactions/{id}` e mostra "Lançamento atualizado." (comportamento anterior ao #38).
+- Não verificado: celular real e câmera de verdade, foto real de celular (foram usadas fotos sintéticas com rotação EXIF), Safari e Firefox de verdade (o QA usou os motores WebKit e Firefox do Playwright, além do Chromium em 1280 px e em 390 px com toque), o `413` real da API (o front não deixa passar arquivo acima de 5 MB; a resposta foi simulada) e o anúncio da confirmação de exclusão num leitor de tela real (conferido pela árvore de acessibilidade do Chrome).
 
 ## Dados da área logada
 

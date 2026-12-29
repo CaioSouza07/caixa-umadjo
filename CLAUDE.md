@@ -84,14 +84,14 @@ em `docs/adr/`, tudo no mesmo PR.
   inferior abaixo de 900px) e providers da área logada (toast, lançamentos, período, modal de lançamento e detalhe)
 - `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
 - Lançamentos vêm da API (`features/transactions/api/transactionsApi.js`). O `TransactionsProvider` não guarda
-  lista: expõe `create`, `update`, `remove` e um contador `version`; cada tela busca os próprios dados num hook
+  lista: expõe `create`, `update`, `remove`, `attachReceipt`, `removeReceipt` e um contador `version`; cada tela busca os próprios dados num hook
   (ex.: `useDashboardData`, `useStatementData`) e refaz a busca quando `version` muda. Sem biblioteca de cache
   (ADR 0009). Período compartilhado (Extrato, Relatório e Fechamento) no `PeriodProvider`; no Extrato e no Relatório, o
   período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Fiados (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
   Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
   `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton`, `Pill`, `Breadcrumb` e `toast/`);
-  `src/lib/` → `http.js`, `storage.js`, `format.js` e `date.js`
+  `src/lib/` → `http.js`, `storage.js`, `format.js`, `date.js` e `image.js` (compressão da foto antes do upload, ADR 0012)
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),
   lido de `apps/web/.env*`, não do `.env` da raiz. Tokens visuais no `@theme` de `src/styles/index.css`
   (cor nova vira token novo; breakpoint `desktop` = 900px)
