@@ -1,6 +1,6 @@
 # 0003. Senha limitada a 72 bytes, não a 72 caracteres
 
-- Status: Aceito (mínimo de 6 e regras do script: substituído por [ADR 0014](0014-regra-de-senha-unica-na-api.md))
+- Status: Aceito (o limite de 72 bytes continua, hoje aplicado pelo `@StrongPassword`; mínimo de 6, `@MaxBytes` na senha do cadastro e regras do script: substituído por [ADR 0014](0014-regra-de-senha-unica-na-api.md))
 - Data: 2026-11-18
 - PR: #1
 
