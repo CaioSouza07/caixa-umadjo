@@ -17,9 +17,10 @@ docs/         Esta documentação
 flowchart LR
     web["Front (React)"] -- "HTTP + JWT" --> api["API (Spring Boot)"]
     api -- "JPA / Flyway" --> db[("PostgreSQL 17")]
+    api -- "disco local ou protocolo S3" --> files[("Comprovantes")]
 ```
 
-Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard, Extrato (período, tipo e busca na URL), Relatório do período (com layout de impressão), seletor de período compartilhado, detalhe do lançamento (editar e excluir, com desfazer) e modal de lançamento. Essas telas usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Fiados (cantina) ainda não existem na API: no front, são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
+Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período), comprovantes dos lançamentos (envio, troca, download e remoção, no disco ou num bucket S3; [API: comprovantes](api/attachments.md)) e o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard, Extrato (período, tipo e busca na URL), Relatório do período (com layout de impressão), seletor de período compartilhado, detalhe do lançamento (editar e excluir, com desfazer) e modal de lançamento. Essas telas usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). Fiados (cantina) ainda não existem na API: no front, são mock em memória e não são persistidos ([ADR 0006](adr/0006-dados-mock-no-front-ate-existir-a-api.md)).
 
 ## API
 
@@ -27,6 +28,12 @@ Pacote base `com.umadjo.api`, organizado em domínio e infraestrutura:
 
 ```
 domain/
+  attachment/
+    controller/   AttachmentController (GET /attachments/{id}/content)
+    dto/          AttachmentContent (metadados + stream do arquivo)
+    entity/       entidade JPA Attachment (metadados e chave relativa no storage)
+    repository/   Spring Data JPA
+    service/      AttachmentService (validação, envio com compensação, remoção depois do commit, download) e AttachmentFileType (tipo pela assinatura)
   settings/
     controller/   CashSettingsController (/settings/cash)
     dto/          CashSettingsResponse, UpdateCashSettingsRequest
@@ -35,8 +42,8 @@ domain/
     repository/   Spring Data JPA
     service/      leitura e atualização do saldo de abertura
   transaction/
-    controller/   TransactionController (/transactions)
-    dto/          TransactionRequest, TransactionResponse, TransactionPageResponse, TransactionSummaryResponse
+    controller/   TransactionController (/transactions, inclusive /transactions/{id}/receipt)
+    dto/          TransactionRequest, TransactionResponse, ReceiptResponse, TransactionPageResponse, TransactionSummaryResponse
     entity/       entidade JPA Transaction e enums TransactionType e TransactionOrigin
     mapper/       conversão DTO <-> entidade e normalização da descrição (DescriptionNormalizer)
     repository/   Spring Data JPA, filtros (TransactionSpecifications) e somas agregadas no banco
@@ -56,13 +63,16 @@ infra/
   exception/
     GlobalExceptionHandler, dto/ (ErrorResponse, FieldErrorResponse)
     exceptions/   exceções customizadas
+  storage/        AttachmentStorage (save, open, delete), LocalAttachmentStorage (disco), S3AttachmentStorage (qualquer provedor S3),
+                  StorageProperties (storage.*) e StorageConfig (cria a implementação pelo storage.type)
   time/           TimeConfig: bean Clock em America/Sao_Paulo, usado também pelo Bean Validation
   validation/     validações customizadas (MaxBytes)
 ```
 
 - `domain/<entidade>/` reúne tudo de uma entidade de negócio: `controller`, `dto`, `entity`, `mapper`, `repository`, `service`.
 - **Controllers de domínio ficam em `domain/<entidade>/controller`** (`TransactionController`, `CashSettingsController`). A exceção é o `AuthController`, que continua em `infra/authentication/controller`, porque login e cadastro fazem parte do fluxo de autenticação ([ADR 0007](adr/0007-controllers-no-dominio.md)).
-- `infra/` guarda as preocupações transversais: autenticação, tratamento de erros, validação e o relógio da aplicação.
+- `infra/` guarda as preocupações transversais: autenticação, tratamento de erros, storage de arquivos, validação e o relógio da aplicação.
+- Todo acesso a arquivo passa pela interface `AttachmentStorage` (`infra/storage`): services e controllers não sabem se o arquivo está no disco ou num bucket. `STORAGE_TYPE` escolhe a implementação (`local`, padrão, ou `s3`, pelo AWS SDK for Java v2, sem SDK de provedor). Só `infra/storage` importa classes da AWS, e o banco guarda só a chave relativa ([ADR 0011](adr/0011-anexos-via-protocolo-s3-com-local-para-dev.md), [Configuração](configuration.md#armazenamento-de-anexos)).
 - "Hoje" e "mês atual" vêm do bean `Clock` (`infra/time/TimeConfig`, fuso `America/Sao_Paulo`). Services recebem o `Clock` por injeção e o Bean Validation usa o mesmo relógio (`@PastOrPresent`), o que permite testar com data fixa. Valores em dinheiro são centavos inteiros (`long`/`BIGINT`) ([ADR 0008](adr/0008-centavos-e-fuso-de-sao-paulo.md)).
 - Exceções customizadas ficam em `infra/exception/exceptions` e são convertidas em resposta HTTP pelo `GlobalExceptionHandler` ([API: erros](api/errors.md)).
 - Migrations do Flyway ficam em `src/main/resources/db/migration` ([Banco de dados](database.md)).
@@ -106,7 +116,7 @@ No Docker, ele é compilado com Node 24 e servido por nginx, com fallback de rot
 | Arquivo | Serviços | Uso |
 |---|---|---|
 | `infra/docker-compose.yml` | `postgres` (Postgres 17, volume `postgres-data`) | Banco para desenvolvimento |
-| `infra/docker-compose.app.yml` | `api` (:8080), `web` (:3000) | API e front em containers, sempre junto com o arquivo acima |
+| `infra/docker-compose.app.yml` | `api` (:8080, volume `uploads-data` para os comprovantes), `web` (:3000) | API e front em containers, sempre junto com o arquivo acima |
 
 Os dois arquivos formam um único projeto do Compose (`caixa-umadjo`) e são sempre usados juntos pelos scripts ([ADR 0004](adr/0004-compose-separado-banco-e-app.md)). A ordem de subida segue os healthchecks: banco saudável, depois a API (`/actuator/health`), depois o front.
 
@@ -116,6 +126,7 @@ As imagens são multi-stage: a da API compila com Maven e roda só com o JRE 21,
 
 - [API: autenticação](api/auth.md)
 - [API: lançamentos](api/transactions.md)
+- [API: comprovantes](api/attachments.md)
 - [Front](frontend.md)
 - [Banco de dados](database.md)
 - [Configuração](configuration.md)

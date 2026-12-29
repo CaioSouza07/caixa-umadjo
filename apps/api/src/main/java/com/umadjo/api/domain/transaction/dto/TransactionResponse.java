@@ -15,5 +15,6 @@ public record TransactionResponse(
     TransactionOrigin origin,
     long amountCents,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    ReceiptResponse receipt
 ) {}

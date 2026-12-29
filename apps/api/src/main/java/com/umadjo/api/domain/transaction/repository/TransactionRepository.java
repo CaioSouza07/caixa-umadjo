@@ -4,6 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +16,10 @@ import org.springframework.data.repository.query.Param;
 import com.umadjo.api.domain.transaction.entity.Transaction;
 
 public interface TransactionRepository extends JpaRepository<Transaction, UUID>, JpaSpecificationExecutor<Transaction> {
+
+    @Override
+    @EntityGraph(attributePaths = "receipt")
+    Page<Transaction> findAll(Specification<Transaction> spec, Pageable pageable);
 
     @Query(value = """
             SELECT CAST(COALESCE(SUM(CASE WHEN t.type = 'OUT' THEN -t.amount_cents ELSE t.amount_cents END), 0) AS BIGINT)

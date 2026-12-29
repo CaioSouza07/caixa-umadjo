@@ -58,8 +58,8 @@ em `docs/adr/`, tudo no mesmo PR.
 
 ## Arquitetura da API
 - `domain/<entidade>/` → `controller`, `dto`, `entity`, `mapper`, `repository`, `service`
-  (hoje: `user`, `transaction` e `settings`)
-- `infra/` → preocupações transversais (`authentication`, `exception`, `time`, `validation`)
+  (hoje: `user`, `transaction`, `attachment` e `settings`)
+- `infra/` → preocupações transversais (`authentication`, `exception`, `storage`, `time`, `validation`)
 - Controllers de domínio ficam em `domain/<entidade>/controller`; só o de autenticação (`AuthController`)
   fica em `infra/authentication/controller` (ADR 0007)
 - "Hoje"/"mês atual" sempre pelo bean `Clock` (`infra/time/TimeConfig`, `America/Sao_Paulo`), também usado
@@ -70,6 +70,11 @@ em `docs/adr/`, tudo no mesmo PR.
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
+- Comprovantes: `PUT`/`DELETE /transactions/{id}/receipt` e `GET /attachments/{id}/content` (ver `docs/api/attachments.md`).
+  Todo acesso a arquivo passa por `AttachmentStorage` (`infra/storage`): `STORAGE_TYPE=local` (padrão, disco em
+  `STORAGE_PATH`) ou `s3` (AWS SDK v2, qualquer provedor; nada de SDK do Supabase). Só `infra/storage` importa
+  `software.amazon.awssdk`; o banco guarda só a chave relativa; arquivo removido/substituído só sai do storage depois
+  do commit (ADR 0011). Variáveis de storage são opcionais e ficam comentadas no `.env.example`
 
 ## Arquitetura do front
 - `src/app/` → App e rotas (`router.jsx`); rota que exige login entra como filha do `AppLayout`

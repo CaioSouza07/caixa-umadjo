@@ -10,7 +10,8 @@ RUN mvn -B package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-RUN addgroup -S app && adduser -S app -G app
+RUN addgroup -S app && adduser -S app -G app \
+    && mkdir -p /data/uploads && chown app:app /data/uploads
 USER app
 
 COPY --from=build /app/target/*.jar app.jar

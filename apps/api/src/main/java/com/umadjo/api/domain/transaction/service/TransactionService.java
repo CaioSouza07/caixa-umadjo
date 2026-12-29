@@ -13,7 +13,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.umadjo.api.domain.attachment.entity.Attachment;
+import com.umadjo.api.domain.attachment.service.AttachmentService;
 import com.umadjo.api.domain.settings.service.CashSettingsService;
 import com.umadjo.api.domain.transaction.dto.TransactionPageResponse;
 import com.umadjo.api.domain.transaction.dto.TransactionRequest;
@@ -27,6 +30,7 @@ import com.umadjo.api.domain.transaction.repository.DailyTotals;
 import com.umadjo.api.domain.transaction.repository.MonthlyTotals;
 import com.umadjo.api.domain.transaction.repository.TransactionRepository;
 import com.umadjo.api.domain.transaction.repository.TransactionSpecifications;
+import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 
@@ -41,6 +45,7 @@ public class TransactionService {
     private final TransactionRepository repository;
     private final TransactionMapper mapper;
     private final CashSettingsService cashSettingsService;
+    private final AttachmentService attachmentService;
     private final Clock clock;
 
     @Transactional
@@ -69,7 +74,36 @@ public class TransactionService {
 
     @Transactional
     public void delete(UUID id) {
-        repository.delete(loadEditable(id));
+        Transaction transaction = loadEditable(id);
+        Attachment receipt = transaction.getReceipt();
+        repository.delete(transaction);
+        if (receipt != null) {
+            attachmentService.delete(receipt);
+        }
+    }
+
+    @Transactional
+    public TransactionResponse attachReceipt(UUID id, MultipartFile file) {
+        Transaction transaction = load(id);
+        Attachment previous = transaction.getReceipt();
+        transaction.setReceipt(attachmentService.upload(file));
+        Transaction saved = repository.save(transaction);
+        if (previous != null) {
+            attachmentService.delete(previous);
+        }
+        return mapper.toResponse(saved);
+    }
+
+    @Transactional
+    public void removeReceipt(UUID id) {
+        Transaction transaction = load(id);
+        Attachment receipt = transaction.getReceipt();
+        if (receipt == null) {
+            throw new AttachmentNotFoundException(AttachmentService.NOT_FOUND);
+        }
+        transaction.setReceipt(null);
+        repository.save(transaction);
+        attachmentService.delete(receipt);
     }
 
     @Transactional(readOnly = true)

@@ -19,6 +19,9 @@ Os testes (`mvn test`) não usam o `.env`.
 | `SECURITY_CORS_ORIGINS` | API | Origens liberadas no CORS, separadas por vírgula. Padrão: `http://localhost:5173` |
 | `POSTGRES_DB` | Postgres, scripts | Nome do banco criado no container. Padrão: `umadjo_caixa` |
 | `POSTGRES_PORT` | Postgres, scripts | Porta do banco na máquina. Padrão: `5432` |
+| `STORAGE_TYPE` | API | Onde ficam os comprovantes: `local` (padrão) ou `s3`. Opcional, comentada no `.env.example` ([Armazenamento de anexos](#armazenamento-de-anexos)) |
+| `STORAGE_PATH` | API | Diretório dos arquivos com `STORAGE_TYPE=local`. Padrão: `./data/uploads`, relativo a `apps/api`. Opcional |
+| `STORAGE_S3_*` | API | Endpoint, região, bucket, chaves e path-style do provedor S3. Obrigatórias só com `STORAGE_TYPE=s3` |
 
 `POSTGRES_PORT` e `POSTGRES_DB` não são lidos pela API, que usa só o `DATASOURCE_URL`. Para trocar a porta ou o nome do banco, altere os dois lugares:
 
@@ -38,10 +41,75 @@ O `infra/docker-compose.app.yml` lê o mesmo `.env`, mas ajusta alguns valores p
 | `DATASOURCE_URL` | `jdbc:postgresql://postgres:5432/${POSTGRES_DB}` | A API acessa o banco pelo nome do serviço, não por `localhost` |
 | `SECURITY_CORS_ORIGINS` | o valor do `.env` + `,http://localhost:3000` | Libera o front servido pelo nginx na porta 3000 |
 | `VITE_API_URL` (build do front) | `http://localhost:8080` | Endereço da API embutido no build do front |
+| `STORAGE_PATH` | `/data/uploads` | Os comprovantes ficam no volume `uploads-data`, montado nesse caminho, e sobrevivem a `down.sh` + `up.sh` ([Armazenamento de anexos](#armazenamento-de-anexos)) |
 
 `VITE_API_URL` é lido pelo front, mas não fica no `.env` da raiz: no Docker ele só existe como argumento de build da imagem do front (ver [VITE_API_URL](#vite_api_url)).
 
 O container do Postgres roda com `TZ` e `PGTZ` em `America/Sao_Paulo`.
+
+## Armazenamento de anexos
+
+Os comprovantes dos lançamentos ([API: comprovantes](api/attachments.md)) passam pela interface `AttachmentStorage` (`infra/storage`), com duas implementações escolhidas por `STORAGE_TYPE` ([ADR 0011](adr/0011-anexos-via-protocolo-s3-com-local-para-dev.md)). Nada disso é obrigatório: sem nenhuma variável, a API grava no disco, e a CI e o smoke continuam sem variável nova.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `STORAGE_TYPE` | `local` | `local` (disco) ou `s3` (qualquer provedor compatível com S3). Vazio conta como `local`; outro valor impede a API de subir |
+| `STORAGE_PATH` | `./data/uploads` | Diretório base com `local`. Relativo à pasta onde a API roda (`apps/api` no `mvn spring-boot:run`); a pasta `apps/api/data/` está no `.gitignore` |
+| `STORAGE_S3_ENDPOINT` | — | URL completa do endpoint S3 do provedor (tabela abaixo) |
+| `STORAGE_S3_REGION` | — | Região do bucket |
+| `STORAGE_S3_BUCKET` | — | Nome do bucket, que deve ser **privado** |
+| `STORAGE_S3_ACCESS_KEY` | — | Access key do provedor |
+| `STORAGE_S3_SECRET_KEY` | — | Secret key do provedor |
+| `STORAGE_S3_PATH_STYLE` | `true` | `true` usa `https://endpoint/<bucket>/<chave>`; `false` usa `https://<bucket>.endpoint/<chave>` |
+
+No `.env.example` essas variáveis vêm comentadas (com `#`), com valores fictícios de exemplo. Para usar, tire o `#` e preencha.
+
+**Com `STORAGE_TYPE=local`**, os arquivos ficam em `<STORAGE_PATH>/AAAA/MM/<uuid>.<ext>`. A API cria os diretórios que faltam e grava cada arquivo num temporário no mesmo diretório antes de movê-lo para o nome final, para não deixar arquivo pela metade.
+
+**Com `STORAGE_TYPE=s3`**, a API usa o AWS SDK for Java v2 com o endpoint configurado; o código não tem nada específico de provedor. Na subida:
+
+- se faltar alguma `STORAGE_S3_*`, a API não sobe e o log diz quais faltam (ex.: `Configuração de storage incompleta: com STORAGE_TYPE=s3, preencha STORAGE_S3_BUCKET, STORAGE_S3_SECRET_KEY.`);
+- ela faz um `HeadBucket` e não sobe se o bucket não existir, as credenciais estiverem erradas ou o endpoint não responder, com a causa no log (ex.: `Não foi possível acessar o bucket 'comprovantes' em https://…: credenciais inválidas ou sem permissão no bucket (confira STORAGE_S3_ACCESS_KEY e STORAGE_S3_SECRET_KEY).`).
+
+As chaves do provedor dão acesso total ao bucket: ficam só nas variáveis de ambiente do servidor (no Render, em produção), nunca no front, no repositório nem no `.env.example`.
+
+### Provedores
+
+| Provedor | `STORAGE_S3_ENDPOINT` | `STORAGE_S3_REGION` | `STORAGE_S3_PATH_STYLE` |
+|---|---|---|---|
+| **Supabase Storage** (produção) | `https://<project-ref>.supabase.co/storage/v1/s3` | região do projeto (ex.: `sa-east-1`) | `true` |
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` | `auto` | `true` |
+| Backblaze B2 | `https://s3.<região>.backblazeb2.com` | `<região>` | `true` |
+| AWS S3 | `https://s3.<região>.amazonaws.com` | `<região>` | `false` |
+| MinIO | `http://localhost:9000` | `us-east-1` | `true` |
+
+Trocar de provedor é trocar essas variáveis e copiar os arquivos mantendo as chaves (`AAAA/MM/<uuid>.<ext>`): o banco guarda só a chave relativa, sem URL nem nome do provedor.
+
+### Supabase, passo a passo
+
+1. **Storage → New bucket:** criar o bucket `comprovantes` **privado** (sem "Public bucket"). Opcional: limite de tamanho de 5 MB e MIME types `application/pdf`, `image/jpeg` e `image/png` no próprio bucket. É uma segunda barreira; a validação de verdade continua na API.
+2. **Storage → Settings → S3 Connection:** copiar o endpoint e a região e gerar uma **access key / secret key**. Essas chaves têm acesso total ao Storage, ignorando RLS: ficam **só** nas variáveis do Render, nunca no front nem no repositório.
+3. No Render, preencher `STORAGE_TYPE=s3`, `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET=comprovantes`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` e `STORAGE_S3_PATH_STYLE=true`.
+4. Lembrar dos limites do plano gratuito (hoje cerca de 1 GB de arquivos e 5 GB/mês de tráfego; conferir na página de preços do Supabase). A cota da limpeza de anexos da #24 (`STORAGE_QUOTA_BYTES`) deve ficar abaixo disso em produção (ex.: 900 MB).
+
+Não use URL pública do bucket, policies/RLS nem a transformação de imagens do Supabase: o download é sempre pela API (`GET /attachments/{id}/content`).
+
+### Anexos no Docker
+
+No `infra/docker-compose.app.yml`, a API roda com `STORAGE_PATH=/data/uploads` e o volume nomeado `uploads-data` montado nesse caminho (a imagem já cria o diretório com dono `app`, o usuário sem root da API). Os arquivos sobrevivem a `down.sh` + `up.sh` e a rebuilds da imagem.
+
+- `db-purge.sh` (`docker compose down --volumes`) apaga **também** esse volume, junto com o do banco, porque os dois são do mesmo projeto do Compose.
+- Para apagar só os comprovantes, com a API parada:
+
+```bash
+./scripts/down.sh
+docker volume rm caixa-umadjo_uploads-data
+./scripts/up.sh
+```
+
+Os lançamentos que tinham comprovante continuam apontando para ele, e o download passa a responder `404 Arquivo do comprovante não encontrado.`. Para ver o que está no volume: `docker run --rm -v caixa-umadjo_uploads-data:/data alpine find /data -type f`.
+
+Para testar o caminho S3 no Docker, preencha `STORAGE_TYPE=s3` e as `STORAGE_S3_*` no `.env`: o compose repassa o `.env` para a API, e o `STORAGE_PATH` passa a ser ignorado.
 
 ## Fuso horário
 
@@ -86,10 +154,13 @@ Só o endpoint `health` é exposto (`/actuator/health`), sem detalhes (`show-det
 
 O smoke test da CI cria o `.env` a partir do `.env.example` e falha se sobrar variável sem valor. Ao adicionar uma variável sem valor padrão no `.env.example`, preencha-a também no step "Criar .env de CI" de `.github/workflows/ci.yml` (ver [Testes e CI](testing-and-ci.md#smoke-test)).
 
+Variáveis opcionais, como as de storage, entram no `.env.example` comentadas (`# STORAGE_TYPE=s3`): o check do smoke só olha linhas `NOME=` sem valor, e a API usa o padrão do `application.yaml`.
+
 ## Veja também
 
 - [Primeiros passos](getting-started.md)
 - [Arquitetura](architecture.md)
 - [Front](frontend.md)
 - [API: autenticação](api/auth.md)
+- [API: comprovantes](api/attachments.md)
 - [Índice da documentação](README.md)

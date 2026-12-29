@@ -16,6 +16,7 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0008](0008-centavos-e-fuso-de-sao-paulo.md) | Dinheiro em centavos inteiros e datas pelo `Clock` em `America/Sao_Paulo` | Aceito |
 | [0009](0009-telas-buscam-os-proprios-dados-pela-versao.md) | Telas buscam os próprios dados e recarregam pela versão do provider | Aceito |
 | [0010](0010-periodo-compartilhado-e-url-do-extrato.md) | Período compartilhado no `PeriodProvider` e espelhado na URL do Extrato | Aceito |
+| [0011](0011-anexos-via-protocolo-s3-com-local-para-dev.md) | Anexos via protocolo S3, com implementação local para dev | Aceito |
 
 ## Criando um ADR
 

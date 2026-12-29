@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.umadjo.api.domain.transaction.dto.TransactionPageResponse;
 import com.umadjo.api.domain.transaction.dto.TransactionRequest;
@@ -71,6 +72,18 @@ public class TransactionController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         service.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/receipt")
+    public ResponseEntity<TransactionResponse> attachReceipt(@PathVariable UUID id,
+            @RequestParam(name = "file", required = false) MultipartFile file) {
+        return ResponseEntity.ok(service.attachReceipt(id, file));
+    }
+
+    @DeleteMapping("/{id}/receipt")
+    public ResponseEntity<Void> removeReceipt(@PathVariable UUID id) {
+        service.removeReceipt(id);
         return ResponseEntity.noContent().build();
     }
 }

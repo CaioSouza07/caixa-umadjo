@@ -32,8 +32,25 @@ Lançamentos do caixa ([API: lançamentos](api/transactions.md)). Valores em cen
 | `amount_cents` | `BIGINT` | `NOT NULL`. Constraint `transactions_amount_cents_check`: `> 0` |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`. Atualizado pela API a cada `PUT` |
+| `receipt_id` | `UUID` | Nulo. Comprovante do lançamento, `REFERENCES attachments (id)`. Constraint `transactions_receipt_id_key`: `UNIQUE` (um anexo pertence a um lançamento só) |
 
-Índice `transactions_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A exclusão é física, sem soft delete, e o lançamento não guarda quem o criou. Entidade: `domain/transaction/entity/Transaction.java`.
+Índice `transactions_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A exclusão é física, sem soft delete, e o lançamento não guarda quem o criou. Excluir o lançamento apaga também o comprovante (a linha em `attachments` na mesma transação e o arquivo do storage depois do commit). Entidade: `domain/transaction/entity/Transaction.java`.
+
+### `attachments`
+
+Metadados dos comprovantes ([API: comprovantes](api/attachments.md)). O arquivo fica no storage de anexos (disco ou bucket S3); o banco guarda só a chave relativa, nunca URL nem nome do provedor ([ADR 0011](adr/0011-anexos-via-protocolo-s3-com-local-para-dev.md)).
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `storage_key` | `VARCHAR(255)` | Nulo. Chave relativa no storage (`AAAA/MM/<uuid>.<ext>`, ano e mês no fuso de São Paulo). Constraint `attachments_storage_key_key`: `UNIQUE`. Fica nula quando o arquivo é arquivado (#24) |
+| `original_name` | `VARCHAR(150)` | `NOT NULL`. Nome enviado, sem caminho, sem caracteres de controle, cortado em 150 caracteres |
+| `content_type` | `VARCHAR(50)` | `NOT NULL`. Tipo detectado pelo conteúdo: `application/pdf`, `image/jpeg` ou `image/png` |
+| `size_bytes` | `BIGINT` | `NOT NULL`. Constraint `attachments_size_bytes_check`: `> 0` |
+| `archived_in` | `VARCHAR(150)` | Nulo. Nome do ZIP de backup quando o arquivo for limpo (#24) |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
+
+Banco e storage não são uma transação só: o arquivo é gravado antes da linha (e apagado se a transação não confirmar), e arquivos removidos ou substituídos só saem do storage depois do commit. Uma falha nessa remoção deixa um arquivo órfão no storage, sem linha no banco, registrada como aviso no log. Entidade: `domain/attachment/entity/Attachment.java`.
 
 ### `cash_settings`
 
@@ -56,6 +73,7 @@ Ficam em `apps/api/src/main/resources/db/migration` e são aplicadas pelo Flyway
 | V1 | `V1__create-table-users.sql` | Cria a tabela `users` |
 | V2 | `V2__add-role-to-users.sql` | Adiciona a coluna `role` e a constraint `users_role_check` |
 | V3 | `V3__create-transactions-and-cash-settings.sql` | Cria `transactions` (com checks e o índice da lista) e `cash_settings`, já com a linha `id = 1` |
+| V4 | `V4__create-attachments-and-transaction-receipt.sql` | Cria `attachments` e adiciona `transactions.receipt_id` (FK para `attachments`, `UNIQUE`) |
 
 Regras:
 
@@ -75,9 +93,10 @@ Os scripts de `scripts/` cobrem o ciclo do banco do Docker. Detalhes de cada um 
 | Abrir o `psql` | `./scripts/db-psql.sh` |
 | Rodar uma consulta | `./scripts/db-psql.sh -c "select email, role, active from users"` |
 | Ver os últimos lançamentos | `./scripts/db-psql.sh -c "select date, type, origin, amount_cents, description from transactions order by date desc, created_at desc limit 10"` |
+| Ver os últimos comprovantes | `./scripts/db-psql.sh -c "select a.created_at, a.original_name, a.content_type, a.size_bytes, a.storage_key from attachments a order by a.created_at desc limit 10"` |
 | Criar ou recuperar o admin | `./scripts/db-create-admin.sh <senha>` |
 
-Os dados ficam no volume Docker `postgres-data`. Depois de um `db-purge.sh` não existe nenhum usuário nem lançamento, e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo.
+Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Para apagar só os comprovantes, ver [Configuração](configuration.md#anexos-no-docker).
 
 ## Veja também
 

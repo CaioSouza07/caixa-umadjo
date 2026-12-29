@@ -2,6 +2,8 @@ package com.umadjo.api.domain.transaction.mapper;
 
 import org.springframework.stereotype.Component;
 
+import com.umadjo.api.domain.attachment.entity.Attachment;
+import com.umadjo.api.domain.transaction.dto.ReceiptResponse;
 import com.umadjo.api.domain.transaction.dto.TransactionRequest;
 import com.umadjo.api.domain.transaction.dto.TransactionResponse;
 import com.umadjo.api.domain.transaction.entity.Transaction;
@@ -28,6 +30,15 @@ public class TransactionMapper {
                 transaction.getOrigin(),
                 transaction.getAmountCents(),
                 transaction.getCreatedAt(),
-                transaction.getUpdatedAt());
+                transaction.getUpdatedAt(),
+                toReceiptResponse(transaction.getReceipt()));
+    }
+
+    public ReceiptResponse toReceiptResponse(Attachment receipt) {
+        if (receipt == null) {
+            return null;
+        }
+        return new ReceiptResponse(receipt.getId(), receipt.getOriginalName(), receipt.getContentType(),
+                receipt.getSizeBytes(), receipt.getArchivedIn());
     }
 }

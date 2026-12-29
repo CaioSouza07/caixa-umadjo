@@ -32,18 +32,24 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `400` | `O mês inicial precisa vir antes do mês final.` | `from` depois de `to` |
 | `400` | `O período não pode passar do mês atual.` | `to` depois do mês atual (fuso de São Paulo) |
 | `400` | `O período pode ter no máximo 36 meses.` | Período com mais de 36 meses |
-| `400` | `Requisição inválida` | Outros erros de cliente sem mensagem própria |
+| `400` | `Dados inválidos` | `PUT /transactions/{id}/receipt` sem o campo `file`, com arquivo vazio ou de tipo não permitido: `details` em `file` ([API: comprovantes](attachments.md)) |
+| `400` | `Requisição inválida` | Outros erros de cliente sem mensagem própria, inclusive corpo multipart malformado |
 | `401` | `E-mail ou senha inválidos` | Login com e-mail inexistente, senha errada ou usuário inativo |
 | `401` | `Token inválido, expirado ou ausente` | Rota protegida sem token válido |
 | `401` | `Autenticação necessária` | Outras falhas de autenticação |
 | `403` | `Você não tem permissão para realizar esta ação` | Autenticado, mas sem a role exigida |
-| `404` | `Lançamento não encontrado` | `GET`, `PUT` ou `DELETE` de `/transactions/{id}` inexistente |
+| `404` | `Lançamento não encontrado` | `GET`, `PUT` ou `DELETE` de `/transactions/{id}` inexistente, inclusive em `/transactions/{id}/receipt` |
+| `404` | `Comprovante não encontrado` | `GET /attachments/{id}/content` de anexo inexistente, ou `DELETE /transactions/{id}/receipt` de lançamento sem comprovante |
+| `404` | `Arquivo do comprovante não encontrado.` | O anexo existe no banco, mas o arquivo sumiu do storage. O log da API registra a chave |
 | `404` | `Recurso não encontrado` | Rota inexistente, com usuário autenticado (sem token, rotas desconhecidas respondem `401`) |
 | `405` | `Método HTTP não suportado para este recurso` | Ex.: `GET /auth/login` |
 | `406` | `Formato de resposta não suportado` | `Accept` incompatível |
 | `409` | `E-mail informado já cadastrado` | Cadastro com e-mail repetido |
-| `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` |
+| `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` (o comprovante pode ser enviado e removido em qualquer `origin`) |
+| `410` | `Comprovante arquivado no backup <arquivo>.` | Download de comprovante cujo arquivo foi arquivado num backup (#24) |
+| `413` | `Arquivo muito grande: o máximo é 5 MB.` | Comprovante maior que 5 MB (limite do multipart ou conferência no service) |
 | `415` | `Content-Type não suportado` | Corpo sem `Content-Type: application/json` |
+| `500` | `Erro interno no servidor` | Falha do storage de anexos (rede, credencial, provedor fora do ar); a causa e a chave vão para o log da API |
 | `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API. Algumas entradas malformadas ainda caem aqui em vez de `400` ([limitações conhecidas](transactions.md#limitações-conhecidas)) |
 
 Os erros de período vêm com `details` vazio.
@@ -62,6 +68,8 @@ Aparecem em `details`, sempre com `message: "Dados inválidos"` e status `400`.
 | `GET /transactions` | `size` | `O tamanho da página deve ficar entre 1 e 200.` · `Valor inválido.` |
 | `GET /transactions` | `type` | `Valor inválido.` |
 | `/transactions/{id}` | `id` | `Valor inválido.` |
+| `PUT /transactions/{id}/receipt` | `file` | `Selecione um arquivo.` · `Envie um arquivo PDF, JPG ou PNG.` |
+| `/attachments/{id}/content` | `id` | `Valor inválido.` |
 | `PUT /settings/cash` | `openingBalanceCents` | `Informe o saldo de abertura.` · `O saldo de abertura deve ficar entre -R$ 9.999.999,99 e R$ 9.999.999,99.` |
 
 As regras de cada campo estão em [API: lançamentos](transactions.md); as do cadastro de usuário, em [API: autenticação](auth.md#post-authregister).
@@ -78,5 +86,6 @@ Os `401` e `403` barrados antes de chegar no controller são escritos pelo `Secu
 
 - [API: autenticação](auth.md)
 - [API: lançamentos](transactions.md)
+- [API: comprovantes](attachments.md)
 - [Arquitetura](../architecture.md)
 - [Índice da documentação](../README.md)

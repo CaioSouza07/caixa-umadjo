@@ -24,6 +24,8 @@ Endpoints de lançamentos (`/transactions`), do resumo por período (`/transacti
 | `GET` | `/settings/cash` | Logado | `200` com o saldo de abertura |
 | `PUT` | `/settings/cash` | `ADMIN` | `200` com o saldo de abertura |
 
+O comprovante do lançamento (`PUT`/`DELETE /transactions/{id}/receipt` e `GET /attachments/{id}/content`) está em [API: comprovantes](attachments.md).
+
 ## Lançamento
 
 ```json
@@ -35,7 +37,8 @@ Endpoints de lançamentos (`/transactions`), do resumo por período (`/transacti
   "origin": "MANUAL",
   "amountCents": 35000,
   "createdAt": "2026-11-15T13:00:00.123456Z",
-  "updatedAt": "2026-11-15T13:00:00.123456Z"
+  "updatedAt": "2026-11-15T13:00:00.123456Z",
+  "receipt": null
 }
 ```
 
@@ -43,6 +46,7 @@ Endpoints de lançamentos (`/transactions`), do resumo por período (`/transacti
 |---|---|
 | `type` | `IN` (entrada), `OUT` (saída) ou `CANTINA` (venda da cantina, conta como entrada) |
 | `origin` | `MANUAL` (criado por `/transactions`), `CANTINA` ou `FIADO` (fiado pago, tipo `IN`). Os dois últimos serão criados pela API da Cantina |
+| `receipt` | O comprovante (`id`, `fileName`, `contentType`, `sizeBytes`, `archivedIn`) ou `null`. Ver [API: comprovantes](attachments.md#receipt-no-lançamento) |
 
 Só lançamentos `MANUAL` podem ser editados ou excluídos por `/transactions`. Os demais respondem `409 Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.`
 
@@ -97,7 +101,7 @@ Mesmo corpo e mesmas validações do `POST`. `200` com o lançamento atualizado 
 
 ## `DELETE /transactions/{id}`
 
-`204` sem corpo. Mesmos `404` e `409` do `PUT`.
+`204` sem corpo. Mesmos `404` e `409` do `PUT`. O comprovante do lançamento, se houver, é apagado junto: a linha na mesma transação e o arquivo do storage depois do commit ([API: comprovantes](attachments.md#exclusão-do-lançamento)).
 
 ## `GET /transactions`
 
@@ -125,7 +129,7 @@ Resposta:
 {
   "items": [
     { "id": "…", "date": "2026-11-15", "description": "Oferta do culto de jovens", "type": "IN", "origin": "MANUAL",
-      "amountCents": 35000, "createdAt": "…", "updatedAt": "…" }
+      "amountCents": 35000, "createdAt": "…", "updatedAt": "…", "receipt": null }
   ],
   "page": 0,
   "size": 50,
@@ -241,6 +245,7 @@ Comportamentos do código atual, registrados no QA e no code review do #28. Nenh
 ## Veja também
 
 - [API: erros](errors.md)
+- [API: comprovantes](attachments.md)
 - [API: autenticação](auth.md)
 - [Banco de dados](../database.md#transactions)
 - [Arquitetura](../architecture.md#api)
