@@ -98,7 +98,8 @@ Não use URL pública do bucket, policies/RLS nem a transformação de imagens d
 
 No `infra/docker-compose.app.yml`, a API roda com `STORAGE_PATH=/data/uploads` e o volume nomeado `uploads-data` montado nesse caminho (a imagem já cria o diretório com dono `app`, o usuário sem root da API). Os arquivos sobrevivem a `down.sh` + `up.sh` e a rebuilds da imagem.
 
-- `db-purge.sh` (`docker compose down --volumes`) apaga **também** esse volume, junto com o do banco, porque os dois são do mesmo projeto do Compose.
+- `db-purge.sh` (`docker compose down --volumes`) apaga **também** esse volume, junto com o do banco, porque os dois são do mesmo projeto do Compose. É o comportamento esperado: sem o banco, os arquivos ficariam sem nenhum lançamento apontando para eles. A pergunta de confirmação do script fala só do banco, mas os comprovantes do volume vão junto.
+- `db-purge.sh` não mexe nos comprovantes gravados fora do Docker: os de `apps/api/data/uploads` (API rodando com `mvn spring-boot:run`) e os de um bucket S3 continuam lá, sem linha no banco. Para recomeçar do zero em dev, apague também essa pasta.
 - Para apagar só os comprovantes, com a API parada:
 
 ```bash
@@ -110,6 +111,8 @@ docker volume rm caixa-umadjo_uploads-data
 Os lançamentos que tinham comprovante continuam apontando para ele, e o download passa a responder `404 Arquivo do comprovante não encontrado.`. Para ver o que está no volume: `docker run --rm -v caixa-umadjo_uploads-data:/data alpine find /data -type f`.
 
 Para testar o caminho S3 no Docker, preencha `STORAGE_TYPE=s3` e as `STORAGE_S3_*` no `.env`: o compose repassa o `.env` para a API, e o `STORAGE_PATH` passa a ser ignorado.
+
+**A imagem da API fora do compose** (por exemplo, a mesma imagem num serviço de hospedagem) não define `STORAGE_PATH`. Com `STORAGE_TYPE` vazio ou `local`, o padrão `./data/uploads` vira `/app/data/uploads`, e o usuário `app` não pode criar esse diretório (o `/app` é do root): a API não sobe, e o log traz `Não foi possível criar o diretório de anexos /app/data/uploads (confira STORAGE_PATH e a permissão de escrita)`, seguido da causa. Rodando a imagem sozinha, defina `STORAGE_PATH=/data/uploads` (o diretório que a imagem já prepara, de preferência com um volume montado) ou use `STORAGE_TYPE=s3`. Em produção no Render, onde o disco é efêmero, o caminho é o `s3`.
 
 ## Fuso horário
 

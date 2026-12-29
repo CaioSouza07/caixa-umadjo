@@ -96,7 +96,7 @@ Os scripts de `scripts/` cobrem o ciclo do banco do Docker. Detalhes de cada um 
 | Ver os últimos comprovantes | `./scripts/db-psql.sh -c "select a.created_at, a.original_name, a.content_type, a.size_bytes, a.storage_key from attachments a order by a.created_at desc limit 10"` |
 | Criar ou recuperar o admin | `./scripts/db-create-admin.sh <senha>` |
 
-Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Para apagar só os comprovantes, ver [Configuração](configuration.md#anexos-no-docker).
+Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Com a API rodando fora do Docker, os arquivos ficam em `apps/api/data/uploads` (ou num bucket S3), e o `db-purge.sh` não os apaga: sobram arquivos sem linha no banco. Para apagar só os comprovantes, ou limpar também essa pasta, ver [Configuração](configuration.md#anexos-no-docker).
 
 ## Veja também
 

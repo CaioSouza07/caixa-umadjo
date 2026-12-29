@@ -35,7 +35,7 @@ cd apps/api && mvn spring-boot:run   # sem Maven instalado: ./mvnw spring-boot:r
 cd apps/web && npm install && npm run dev
 ```
 
-Ao subir, a API aplica as migrations do Flyway e cria as tabelas. O front não precisa de `.env`: sem `VITE_API_URL`, ele chama a API em `http://localhost:8080` ([Configuração](configuration.md#vite_api_url)).
+Ao subir, a API aplica as migrations do Flyway e cria as tabelas. Os comprovantes enviados ficam em `apps/api/data/uploads` (pasta ignorada pelo Git), sem nenhuma variável nova; para usar um bucket S3, ver [Configuração](configuration.md#armazenamento-de-anexos). O front não precisa de `.env`: sem `VITE_API_URL`, ele chama a API em `http://localhost:8080` ([Configuração](configuration.md#vite_api_url)).
 
 | Serviço | Endereço |
 |---|---|
@@ -51,7 +51,7 @@ Ao subir, a API aplica as migrations do Flyway e cria as tabelas. O front não p
 ./scripts/down.sh   # para API e front; o banco continua
 ```
 
-Nesse modo o front fica em http://localhost:3000. O `up.sh` só termina quando os containers estão saudáveis. O que o compose ajusta nesse modo (URL do banco, CORS) está em [Configuração](configuration.md#modo-docker).
+Nesse modo o front fica em http://localhost:3000. O `up.sh` só termina quando os containers estão saudáveis. O que o compose ajusta nesse modo (URL do banco, CORS, diretório dos comprovantes) está em [Configuração](configuration.md#modo-docker). Os comprovantes ficam no volume `uploads-data`, que o `down.sh` mantém e o `db-purge.sh` apaga junto com o banco.
 
 ## Criando o usuário admin
 

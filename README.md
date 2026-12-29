@@ -2,7 +2,7 @@
 
 Projeto de caixa do departamento de jovens. Monorepo com a API (Spring Boot) e o front web (React).
 
-Hoje a API tem cadastro de usuários, login com JWT, controle de acesso por role (`ADMIN` / `COMMON`), lançamentos com resumo por período e saldo de abertura ([API: lançamentos](docs/api/transactions.md)). O front tem a tela de login, com rotas protegidas, e a área logada com dashboard, Extrato (com seletor de período, busca e filtros), Relatório do período (pronto para imprimir ou salvar em PDF), detalhe do lançamento (editar e excluir, com desfazer), modal "Novo lançamento" e páginas "Em construção" para as demais telas. Essas telas usam a API de lançamentos; os fiados da cantina ainda são mockados no front, porque a cantina ainda não existe na API ([Front: dados da área logada](docs/frontend.md#dados-da-área-logada)).
+Hoje a API tem cadastro de usuários, login com JWT, controle de acesso por role (`ADMIN` / `COMMON`), lançamentos com resumo por período e saldo de abertura ([API: lançamentos](docs/api/transactions.md)) e comprovantes dos lançamentos (foto ou PDF, no disco ou num bucket compatível com S3; [API: comprovantes](docs/api/attachments.md)). O front tem a tela de login, com rotas protegidas, e a área logada com dashboard, Extrato (com seletor de período, busca e filtros), Relatório do período (pronto para imprimir ou salvar em PDF), detalhe do lançamento (editar e excluir, com desfazer), modal "Novo lançamento" e páginas "Em construção" para as demais telas; ainda não envia nem mostra comprovantes. Essas telas usam a API de lançamentos; os fiados da cantina ainda são mockados no front, porque a cantina ainda não existe na API ([Front: dados da área logada](docs/frontend.md#dados-da-área-logada)).
 
 ## Stack
 
@@ -28,7 +28,7 @@ Comece pelo [índice da documentação](docs/README.md):
 
 - [Primeiros passos](docs/getting-started.md) e [Configuração](docs/configuration.md)
 - [Arquitetura](docs/architecture.md), [Front](docs/frontend.md) e [Decisões de arquitetura](docs/adr/README.md)
-- [API: autenticação](docs/api/auth.md), [API: lançamentos](docs/api/transactions.md) e [API: erros](docs/api/errors.md)
+- [API: autenticação](docs/api/auth.md), [API: lançamentos](docs/api/transactions.md), [API: comprovantes](docs/api/attachments.md) e [API: erros](docs/api/errors.md)
 - [Banco de dados](docs/database.md) e [Scripts](scripts/README.md)
 - [Testes e CI](docs/testing-and-ci.md) e [Contribuindo](docs/contributing.md)
 - [CHANGELOG](CHANGELOG.md)

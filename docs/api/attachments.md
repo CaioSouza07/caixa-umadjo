@@ -71,9 +71,12 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -F file=@nota.pdf http://localhost
 |---|---|---|
 | Sem o campo `file`, arquivo vazio ou requisição que não é multipart | `400` | `Dados inválidos`, com `details: [{ "field": "file", "message": "Selecione um arquivo." }]` |
 | Tipo não permitido | `400` | `Dados inválidos`, com `details: [{ "field": "file", "message": "Envie um arquivo PDF, JPG ou PNG." }]` |
+| Corpo multipart malformado (sem `boundary`, corpo corrompido) | `400` | `Requisição inválida` |
 | Maior que 5 MB (limite do multipart: 5 MB por arquivo e 6 MB por requisição) | `413` | `Arquivo muito grande: o máximo é 5 MB.` |
 | Lançamento não existe | `404` | `Lançamento não encontrado` |
 | Falha do storage (rede, credencial, provedor fora) | `500` | `Erro interno no servidor` |
+
+O `413` também aparece, com a mesma mensagem, para um arquivo pequeno com nome muito longo (ver [Limitações conhecidas](#limitações-conhecidas)).
 
 Ordem das operações: o arquivo novo é gravado no storage **antes** de salvar no banco. Se o banco falhar, o arquivo recém-enviado é apagado (compensação; se nem isso der certo, fica um aviso no log). Na substituição, o arquivo antigo só é apagado **depois do commit**.
 
@@ -111,9 +114,14 @@ curl -H "Authorization: Bearer $TOKEN" -o nota.pdf "http://localhost:8080/attach
 
 ## Limitações conhecidas
 
+Comportamentos do código atual, registrados no code review e no QA do #36. Nenhum bloqueou o merge.
+
+- **Pedidos simultâneos no mesmo lançamento.** As operações de comprovante leem o lançamento sem trava. Dois `PUT /transactions/{id}/receipt` ao mesmo tempo num lançamento sem comprovante respondem `200` os dois, mas só um fica no lançamento: o outro anexo fica órfão, com linha em `attachments` sem lançamento e arquivo no storage, e nada o apaga (a limpeza é da #24). Com um comprovante já existente, `PUT` e `DELETE /receipt` simultâneos tentam apagar o mesmo anexo anterior, e os que perdem respondem `500 Erro interno no servidor` em vez de `200` ou `404` (no log, `ObjectOptimisticLockingFailureException`); a transação desses pedidos volta e o arquivo que eles enviaram é apagado, então banco e storage ficam consistentes. Um duplo clique em "Trocar" ou "Remover" basta para cair nesses casos.
+- **Nome de arquivo muito longo responde `413`.** O Tomcat limita o tamanho dos cabeçalhos de cada parte do multipart, e o nome do arquivo vai num deles. No QA, a partir de uns 430 bytes no nome (400 caracteres ASCII passam e 440 não; com acentos ou emojis, que ocupam mais bytes, o limite chega antes), o parser recusa a parte e a API responde `413 Arquivo muito grande: o máximo é 5 MB.`, mesmo com o arquivo pequeno. O corte do nome em 150 caracteres não chega a rodar nesse caso.
 - **PDF com bytes antes do `%PDF-` é recusado.** A especificação do PDF tolera lixo antes do cabeçalho, mas a API confere a assinatura no começo do arquivo. PDFs gerados por apps e scanners comuns começam com `%PDF-`.
 - **O conteúdo além da assinatura não é validado.** Um arquivo que começa com a assinatura de PNG, mas não é uma imagem válida, é aceito.
 - **Upload para o S3 não é repetido numa falha de rede.** O arquivo é enviado em streaming, direto do multipart, e esse stream não pode ser relido: se a conexão com o provedor cair no meio, a nova tentativa automática do SDK não acontece e a resposta é `500` (o banco não guarda nada). Basta enviar de novo.
+- **No S3, o log de uma falha do storage não traz a cadeia de causas.** A `StorageException` leva a classe e a mensagem do erro do SDK, mas não a exceção original, então o stack trace do SDK (timeout, TLS, DNS) não aparece no log.
 - **O `Content-Disposition` não é legível pelo front por padrão em outra origem.** O CORS não expõe esse cabeçalho (`Access-Control-Expose-Headers`); o front usa o `fileName` do `receipt`.
 
 ## Veja também

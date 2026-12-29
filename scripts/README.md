@@ -54,7 +54,8 @@ Para o banco **sem apagar os dados**: eles ficam guardados num volume do Docker 
 A API e o front também param, se estiverem rodando, porque não funcionam sem o banco.
 
 ### `db-purge.sh`
-Para tudo e **apaga os volumes do projeto**: o do banco (todas as tabelas e dados somem) e o `uploads-data`, com os arquivos dos comprovantes. No próximo `db-up.sh` / `up.sh` o Flyway recria as tabelas do zero. Para apagar só os comprovantes, ver [Configuração](../docs/configuration.md#anexos-no-docker).
+Para tudo e **apaga os volumes do projeto**: o do banco (todas as tabelas e dados somem) e o `uploads-data`, com os arquivos dos comprovantes. No próximo `db-up.sh` / `up.sh` o Flyway recria as tabelas do zero. Apagar os comprovantes junto é o esperado: sem o banco, nenhum lançamento apontaria para eles. A pergunta de confirmação do script fala só do banco, mas o volume dos comprovantes vai junto.
+O script não apaga os comprovantes gravados fora do Docker (`apps/api/data/uploads`, quando a API roda com `mvn spring-boot:run`, ou um bucket S3). Para apagar só os comprovantes, ou limpar essa pasta, ver [Configuração](../docs/configuration.md#anexos-no-docker).
 Pede confirmação; para pular, use `-y`:
 
 ```bash
