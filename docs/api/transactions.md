@@ -24,7 +24,7 @@ Endpoints de lançamentos (`/transactions`), do resumo por período (`/transacti
 | `GET` | `/settings/cash` | Logado | `200` com o saldo de abertura |
 | `PUT` | `/settings/cash` | `ADMIN` | `200` com o saldo de abertura |
 
-O comprovante do lançamento (`PUT`/`DELETE /transactions/{id}/receipt` e `GET /attachments/{id}/content`) está em [API: comprovantes](attachments.md).
+O comprovante do lançamento (`PUT`/`DELETE /transactions/{id}/receipt` e `GET /attachments/{id}/content`) está em [API: comprovantes](attachments.md). Os lançamentos `CANTINA` e `FIADO` são criados pela [API da Cantina](canteens.md).
 
 ## Lançamento
 
@@ -38,17 +38,21 @@ O comprovante do lançamento (`PUT`/`DELETE /transactions/{id}/receipt` e `GET /
   "amountCents": 35000,
   "createdAt": "2026-11-15T13:00:00.123456Z",
   "updatedAt": "2026-11-15T13:00:00.123456Z",
-  "receipt": null
+  "receipt": null,
+  "canteenId": null
 }
 ```
 
 | Campo | Valores |
 |---|---|
 | `type` | `IN` (entrada), `OUT` (saída) ou `CANTINA` (venda da cantina, conta como entrada) |
-| `origin` | `MANUAL` (criado por `/transactions`), `CANTINA` ou `FIADO` (fiado pago, tipo `IN`). Os dois últimos serão criados pela API da Cantina |
+| `origin` | `MANUAL` (criado por `/transactions`), `CANTINA` (venda da cantina, tipo `CANTINA`, criado ao salvar uma cantina com valor recebido) ou `FIADO` (fiado pago, tipo `IN`, criado ao receber um fiado ou todos os fiados de uma pessoa). Ver [API: cantinas](canteens.md#lançamentos-gerados) |
 | `receipt` | O comprovante (`id`, `fileName`, `contentType`, `sizeBytes`, `archivedIn`) ou `null`. Ver [API: comprovantes](attachments.md#receipt-no-lançamento) |
+| `canteenId` | A cantina ligada ao lançamento: a do `CANTINA`, ou a do fiado quitado por um `FIADO` que quitou **um** fiado só. `null` nos `MANUAL` e nos `FIADO` que quitaram mais de um fiado (receber tudo). Usado pelo "Abrir cantina" do detalhe. Ver [API: cantinas](canteens.md#canteenid-nos-lançamentos) |
 
 Só lançamentos `MANUAL` podem ser editados ou excluídos por `/transactions`. Os demais respondem `409 Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.`
+
+A descrição dos lançamentos gerados pela Cantina pode passar de 120 caracteres (até 189, com nome e evento de 80 caracteres cada: `Fiado pago — <Nome> (<Evento> · dd/mm/aaaa)`). Por isso as colunas `description` e `description_search` têm 200 caracteres desde a migration `V5`; o limite de 120 do `POST`/`PUT` continua o mesmo.
 
 ## `POST /transactions`
 
@@ -129,7 +133,7 @@ Resposta:
 {
   "items": [
     { "id": "…", "date": "2026-11-15", "description": "Oferta do culto de jovens", "type": "IN", "origin": "MANUAL",
-      "amountCents": 35000, "createdAt": "…", "updatedAt": "…", "receipt": null }
+      "amountCents": 35000, "createdAt": "…", "updatedAt": "…", "receipt": null, "canteenId": null }
   ],
   "page": 0,
   "size": 50,
@@ -246,6 +250,7 @@ Comportamentos do código atual, registrados no QA e no code review do #28. Nenh
 
 - [API: erros](errors.md)
 - [API: comprovantes](attachments.md)
+- [API: cantinas](canteens.md)
 - [API: autenticação](auth.md)
 - [Banco de dados](../database.md#transactions)
 - [Arquitetura](../architecture.md#api)
