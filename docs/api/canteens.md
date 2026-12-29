@@ -291,6 +291,8 @@ curl -s -X POST "http://localhost:8080/debtors/<id da pessoa>/forgive-all" -H "A
 - **Nome só com acentos combinantes soltos** (ex.: `U+0301` sem letra) passa na validação e vira uma pessoa com nome normalizado vazio, compartilhada por todos os nomes nessa situação.
 - **`canteenId` nulo no receber tudo com vários fiados da mesma cantina.** O `canteenId` só é preenchido quando o `FIADO` quitou um fiado só; com dois ou mais, fica `null` mesmo que todos sejam da mesma cantina, e o "Abrir cantina" do detalhe leva à lista (`/cantina`), não ao detalhe.
 - **Número em formato de texto é aceito**, como em `/transactions`: `"amountCents": "1400"` vale `1400`.
+- **As sugestões não põem o nome exato na frente.** `GET /debtors/suggestions?q=` ordena só por valor em aberto e nome normalizado e corta em 5. Com mais de 5 nomes que contêm `q`, a pessoa com exatamente esse nome pode ficar de fora, e a linha de status do front diz que será um nome novo, embora o `POST` some o fiado nela ([Front: limitações](../frontend.md#limitações-conhecidas)).
+- **Receber tudo e perdoar tudo não conferem o que o cliente viu.** `POST /debtors/{id}/receive-all` e `forgive-all` não têm corpo: resolvem todos os fiados `OPEN` da pessoa no momento do pedido, inclusive um anotado depois de a tela carregar. O valor real vem no `amountCents` da resposta.
 - **O nome da pessoa não muda.** Um erro de digitação no primeiro cadastro fica no nome exibido; só a grafia normalizada é usada para reaproveitar a pessoa.
 
 ## Veja também

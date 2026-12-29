@@ -73,9 +73,10 @@ src/
     cantina/        tela Cantina: cantinas, fiados e pessoas
       api/          canteensApi.js: chamadas a /canteens, /debtors e /fiados
       context/      CanteenDialogsProvider (janelas "Nova cantina" e "Adicionar fiado", abertas também
-                    pelo botão "Novo" da navegação, e a cantina aberta no detalhe)
+                    pelo botão "Novo" da navegação, a cantina aberta no detalhe e o ano mostrado na
+                    aba Cantinas)
       hooks/        useCanteens, useCanteen, useOpenDebtors, useDebtor (sobre useVersionedFetch),
-                    useCanteenActions (ações + version), useCanteenDialogs/useCurrentCanteen,
+                    useCanteenActions (ações + version), useCanteenDialogs/useCurrentCanteen/useShownCanteenYear,
                     useNewCanteenForm, useAddFiadoForm, useFiadoFieldsState, useDebtorSuggestions,
                     useConfirmAction (dois cliques), useRowFocusRestore e useFocusAfterRecovery
       utils/        canteen.js (textos das linhas, etiquetas, contagens e toasts), canteenForm.js
@@ -86,7 +87,8 @@ src/
       components/   CanteensTab, FiadosTab, CanteenTabs, CanteenFiadosList, FiadoFields, NewCanteenModal,
                     AddFiadoModal, DebtorModal, ValuesSplit, CanteenIcon
     dashboard/      tela inicial da área logada
-      hooks/        useDashboardData: busca o resumo do mês, o do período do Fechamento e os últimos lançamentos
+      hooks/        useDashboardData: busca o resumo do mês, o do período do Fechamento, os últimos lançamentos
+                    e as pessoas devendo (GET /debtors)
       pages/        DashboardPage
       components/   BalanceCard, StatCards, CashFlowChart, FiadosCard, ClosingCard, RecentTransactions
   layouts/          AuthLayout (card das telas de autenticação) e AppLayout (área logada)
@@ -471,7 +473,7 @@ A Cantina (`features/cantina`) usa a [API da Cantina](api/canteens.md). Tem trê
 | O que pegou | Placeholder "Ex.: 2 salgados", até 80 caracteres. Vazio vira "Itens da cantina" na API | — (o `400` da API aparece no campo) |
 | Valor (R$) | `inputMode="decimal"`, aceita `14`, `14,5` e `1.234,56` (`parseDecimalBR`) | `Informe o valor do fiado.` (vazio, zero ou inválido) / `O valor máximo é R$ 9.999.999,99.` |
 
-- **Sugestões** (`useDebtorSuggestions`): `GET /debtors/suggestions?q=<nome>` 250 ms depois da última tecla (com o campo vazio, sem `q`: os 5 que mais devem). Respostas de buscas antigas são descartadas. Aparecem em botões com o nome e "deve R$ X" ou "sem dívida", sob o título "Quem está devendo" (campo vazio) ou "Devendo, com esse nome" (digitando). Sem sugestões (ou com falha na busca), o bloco some. Escolher preenche o nome com o nome exibido da pessoa e leva o foco para "O que pegou".
+- **Sugestões** (`useDebtorSuggestions`): `GET /debtors/suggestions?q=<nome>` 250 ms depois da última tecla (com o campo vazio, sem `q`: os 5 que mais devem). Respostas de buscas antigas são descartadas; enquanto a busca do texto novo não volta, continuam na tela as sugestões da busca anterior. Aparecem em botões com o nome e "deve R$ X" ou "sem dívida", sob o título "Quem está devendo" (campo vazio) ou "Devendo, com esse nome" (digitando). Sem sugestões, o bloco some. Com falha na busca, o bloco some e a linha de status fica vazia até a próxima busca. Escolher preenche o nome com o nome exibido da pessoa e leva o foco para "O que pegou".
 - **Linha de status** (`nameStatus`, `aria-live="polite"`, sempre montada; `sr-only` quando vazia), calculada só com as sugestões do nome que está no campo (enquanto a busca do nome novo não volta, fica vazia). O nome é comparado como a API compara (`nameKey`): sem acento, em minúsculas e com espaços colapsados, inclusive NBSP e outros espaços Unicode.
 
 | Situação | Texto |
@@ -509,6 +511,7 @@ Janela aberta por "Adicionar fiado" (cabeçalho do detalhe ou botão "Novo" da n
 - **Ações**: `POST /fiados/{id}/receive`, `POST /fiados/{id}/forgive`, `POST /debtors/{id}/receive-all` e `POST /debtors/{id}/forgive-all`. Durante a ação, o botão mostra "Recebendo…" ou "Perdoando…" sem perder o foco, os outros ficam desabilitados, a janela não fecha e uma segunda ação é ignorada. Com sucesso, o `version` sobe (Cantina, Dashboard e Extrato recarregam, porque o saldo muda) e aparece o toast "R$ X recebido de <Nome>." (`success`) ou "Fiado de <Nome> perdoado (R$ X)." (`neutral`). O cartão resolvido sai da tela na hora e o foco vai para o cartão que ficou na mesma posição. A janela fecha quando a pessoa não deve mais nada (receber tudo, perdoar tudo ou o último cartão).
 - **Erros**: a mensagem da API aparece num `Alert` no topo. Com `409` ("Este fiado já foi resolvido.", por exemplo resolvido em outra aba) ou `404`, a tela também sobe o `version`, para a janela e a tela de trás buscarem de novo e não mostrarem um fiado que não existe mais.
 - **Foco**: ao fechar, volta para a linha que abriu a janela; se essa linha sumiu (a pessoa saiu da aba Fiados), vai para a linha que ficou na mesma posição ou para o `<main>` (`useRowFocusRestore`).
+- **Carregando e erro**: o título usa o nome da linha clicada até a resposta chegar, e dois cartões com placeholders (`aria-busy`) ocupam a lista. Se a busca falhar, aparece "Não foi possível carregar os fiados." com "Tentar novamente"; com `404` (pessoa inexistente), a mensagem da API, sem botão. Se uma recarga pelo `version` falhar, os cartões já carregados continuam abaixo do alerta.
 
 #### Ajudas "?"
 
@@ -598,14 +601,16 @@ Do #38 (issue #19, comprovantes), apontadas no PR, no code review e no QA e acei
 
 Do #42 (issue #21, Cantina), registradas no PR:
 
-- **Sugestões limitadas a 5.** A API devolve no máximo 5 pessoas cujo nome contém o texto, as que mais devem primeiro. Quem tem exatamente o nome digitado pode ficar de fora quando há 5 ou mais nomes parecidos devendo mais. Aí a linha de status diz "Se for alguém da lista, toque no nome acima. Se não, continue: será um nome novo.", mas ao salvar a API soma o fiado na pessoa que já existe (a comparação é pelo nome normalizado). No teste, com "Ana x" devendo R$ 1,00 e cinco "Ana x…" devendo mais, digitar "Ana x" mostrou essa linha. "Nome novo na lista de fiados." nunca sai errada: só aparece sem nenhuma sugestão, e então ninguém tem esse nome. Corrigir pede uma busca exata na API.
+- **Sugestões limitadas a 5.** A API devolve no máximo 5 pessoas cujo nome normalizado contém o texto, as que mais devem primeiro (no empate, pelo nome normalizado), sem pôr o nome exato na frente. Com mais de 5 nomes que contêm o texto, quem tem exatamente o nome digitado fica de fora sempre que pelo menos 5 dos outros vêm antes nessa ordem (por exemplo, quem não deve nada fica atrás de todos que devem). Aí a linha de status diz "Se for alguém da lista, toque no nome acima. Se não, continue: será um nome novo.", mas ao salvar a API soma o fiado na pessoa que já existe (a comparação é pelo nome normalizado). No teste, com "Ana x" devendo R$ 1,00 e cinco "Ana x…" devendo mais, digitar "Ana x" mostrou essa linha. "Nome novo na lista de fiados." nunca sai errada: só aparece sem nenhuma sugestão, e então ninguém tem esse nome. Corrigir pede uma busca exata na API.
 - **Linha de status vazia enquanto a busca do nome não volta** (250 ms mais a resposta), para não mostrar o status do nome anterior.
 - **"Abrir cantina" do receber tudo com vários fiados vai para `/cantina`**, porque o lançamento vem com `canteenId: null` mesmo quando todos os fiados são da mesma cantina (decisão da #20).
 - **Não há edição nem exclusão de cantina ou de fiado, nem "Desfazer" no receber e no perdoar**: a API não tem essas operações. Por isso os toasts da Cantina não têm "Desfazer", e o salvar e as ações têm guarda contra envio repetido.
 - **Confirmação em dois cliques com espera de 500 ms**: um segundo clique antes disso é ignorado, para um duplo clique rápido não confirmar. Quem confirma muito rápido de propósito precisa clicar de novo.
 - **O toast do "Perdoar tudo" usa o texto da issue no singular** ("Fiado de Pedro perdoado (R$ 19,00).") mesmo com vários fiados.
 - **O ano da aba Cantinas fica só em memória** e o select oferece só o ano atual e os 2 anteriores. Cantinas mais antigas não aparecem na lista (o link direto `/cantina/:id` continua funcionando). Para quem salva uma cantina fora do ano mostrado não achar que ela sumiu, o salvar abre o detalhe dela (ver [Nova cantina](#nova-cantina)); depois disso, ela só é achada de novo pelo Extrato ("Abrir cantina") ou pelo link.
-- **O card de fiados do dashboard é buscado junto com o resto do painel**: se só `GET /debtors` falhar, o painel inteiro mostra o alerta de erro, como já acontece com os últimos lançamentos.
+- **O card de fiados do dashboard é buscado junto com o resto do painel** (o `GET /debtors?status=open` está no mesmo `Promise.all` do `useDashboardData`): se só ele falhar, o painel inteiro mostra "Não foi possível carregar o painel.", como já acontece com os últimos lançamentos. Na primeira carga, todos os cards, inclusive o saldo e os indicadores, ficam com os placeholders até um "Tentar novamente" dar certo; numa recarga, os valores antigos ficam abaixo do alerta.
+- **Na aba Cantinas, uma falha do `GET /debtors?status=open` não aparece**: ele só alimenta o número do segmentado, que fica "Fiados", sem a contagem e sem alerta. O alerta "Não foi possível carregar os fiados." só aparece ao abrir a aba Fiados.
+- **"Receber tudo" e "Perdoar tudo" resolvem o que estiver em aberto no banco na hora do pedido**, não só os cartões da janela: os `POST /debtors/{id}/receive-all` e `forgive-all` não levam a lista nem o total que a tela mostrou. Se outro fiado for anotado para a pessoa (em outra aba ou outro aparelho) depois de a janela carregar, "Confirmar R$ X" lança um valor maior que X. O toast usa o valor devolvido pela API (`amountCents`), então mostra o valor certo.
 - **Nome com caractere nulo (`U+0000`) e nome só com acentos soltos** são limitações conhecidas da API ([API: cantinas](api/canteens.md#limitações-conhecidas)); o front não trata: o primeiro responde `500` e a mensagem aparece no `Alert` da janela, o segundo é aceito.
 - **No detalhe, enquanto a cantina carrega (ou com erro), o botão "Novo" da navegação é "Novo lançamento"**: ele só vira "Adicionar fiado" quando a cantina chegou, porque a janela precisa do nome e da data. O texto visível ("Novo") não muda.
 - Não verificado: leitor de tela real (foram conferidos os nomes, as regiões `aria-live` e o foco pelo DOM no Chrome), Safari e Firefox, celular real (o teste usou o Chrome em 375 px com toque emulado) e o `Pago dd/mm` perto da meia-noite contra a API (a conversão de fuso foi conferida com instantes fixos nas funções puras).
