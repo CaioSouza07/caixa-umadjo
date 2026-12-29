@@ -128,6 +128,26 @@ class AuthControllerSecurityTest {
         verify(userService, never()).register(any());
     }
 
+    @Test
+    @DisplayName("register como ADMIN com senha fora da regra: 400 com a mesma regra da troca de senha")
+    void registerWeakPassword() throws Exception {
+        String[][] cases = {
+                { "senha12", "A senha precisa ter pelo menos 8 caracteres." },
+                { "abcdefgh", "A senha precisa ter letras e números." },
+                { "a".repeat(72) + "1",
+                        "Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)" } };
+        for (String[] c : cases) {
+            mvc.perform(post("/auth/register").header("Authorization", "Bearer token-admin")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Novo\",\"email\":\"novo@teste.com\",\"password\":\"" + c[0] + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details.length()").value(1))
+                    .andExpect(jsonPath("$.details[0].field").value("password"))
+                    .andExpect(jsonPath("$.details[0].message").value(c[1]));
+        }
+        verify(userService, never()).register(any());
+    }
+
     // ---------- /auth/login ----------
 
     @Test
@@ -141,6 +161,18 @@ class AuthControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("jwt"))
                 .andExpect(jsonPath("$.user.role").value("ADMIN"));
+    }
+
+    @Test
+    @DisplayName("login não exige a regra de senha nova: senha antiga curta e sem número chega no service")
+    void loginKeepsAcceptingOldPasswords() throws Exception {
+        when(userService.login(any())).thenReturn(new AuthResponse("jwt",
+                new UserResponse(UUID.randomUUID(), "Antigo", "antigo@teste.com", UserRole.COMMON)));
+
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"antigo@teste.com\",\"password\":\"abc\"}"))
+                .andExpect(status().isOk());
+        verify(userService).login(any());
     }
 
     @Test

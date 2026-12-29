@@ -42,6 +42,7 @@ import com.umadjo.api.infra.exception.exceptions.DebtorNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.FiadoAlreadyResolvedException;
 import com.umadjo.api.infra.exception.exceptions.FiadoNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
+import com.umadjo.api.infra.exception.exceptions.InvalidPasswordException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
 import com.umadjo.api.infra.exception.exceptions.NoOpenFiadosException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
@@ -129,6 +130,20 @@ class GlobalExceptionHandlerTest {
         var response = handler.handleUserAlreadyExists(new UserAlreadyExistsException("E-mail informado já cadastrado"));
 
         assertError(response, HttpStatus.CONFLICT, "E-mail informado já cadastrado");
+    }
+
+    @Test
+    @DisplayName("senha atual incorreta ou nova igual à atual: 400 Dados inválidos com details no campo, e não 401")
+    void invalidPassword() {
+        var cases = List.of(
+                new InvalidPasswordException("currentPassword", "Senha atual incorreta."),
+                new InvalidPasswordException("newPassword", "A nova senha precisa ser diferente da atual."));
+        for (InvalidPasswordException ex : cases) {
+            assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleInvalidPassword");
+            var response = handler.handleInvalidPassword(ex);
+            assertError(response, HttpStatus.BAD_REQUEST, "Dados inválidos");
+            assertThat(response.getBody().details()).containsExactly(new FieldErrorResponse(ex.getField(), ex.getMessage()));
+        }
     }
 
     @Test

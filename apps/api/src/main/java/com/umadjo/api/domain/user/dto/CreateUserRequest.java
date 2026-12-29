@@ -1,7 +1,7 @@
 package com.umadjo.api.domain.user.dto;
 
 import com.umadjo.api.domain.user.entity.UserRole;
-import com.umadjo.api.infra.validation.MaxBytes;
+import com.umadjo.api.infra.validation.StrongPassword;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -19,10 +19,15 @@ public record CreateUserRequest(
     String email,
 
     @NotBlank(message = "Senha é obrigatória")
-    @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
-    @MaxBytes(value = 72, message = "Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)")
+    @StrongPassword
     String password,
 
     // Opcional: quando não informado, o usuário é criado como COMMON
     UserRole role
-) {}
+) {
+
+    @Override
+    public String toString() {
+        return "CreateUserRequest[name=" + name + ", email=" + email + ", password=***, role=" + role + "]";
+    }
+}

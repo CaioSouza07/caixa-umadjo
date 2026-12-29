@@ -29,6 +29,7 @@ import com.umadjo.api.infra.exception.exceptions.DebtorNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.FiadoAlreadyResolvedException;
 import com.umadjo.api.infra.exception.exceptions.FiadoNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
+import com.umadjo.api.infra.exception.exceptions.InvalidPasswordException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
 import com.umadjo.api.infra.exception.exceptions.NoOpenFiadosException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
@@ -138,6 +139,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return build(HttpStatus.BAD_REQUEST, "Corpo da requisição inválido");
+    }
+
+    @ExceptionHandler(InvalidPasswordException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPassword(InvalidPasswordException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                List.of(new FieldErrorResponse(ex.getField(), ex.getMessage())));
     }
 
     @ExceptionHandler(UserAlreadyExistsException.class)
