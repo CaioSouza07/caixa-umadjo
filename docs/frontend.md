@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão.
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`); os fiados da cantina continuam mock em memória (ver [Dados da área logada](#dados-da-área-logada)). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão. A issue #19 trouxe os comprovantes: anexar (com compressão das fotos) ao criar ou editar, ver e baixar no detalhe e o clipe nas listas (ver [Comprovantes](#comprovantes)).
 
 ## Stack
 
@@ -44,13 +44,15 @@ src/
       context/      TransactionsProvider (ações e contador de versão), TransactionFormProvider (modal
                     de lançamento, novo e edição) e TransactionDetailsProvider (janela de detalhe)
       hooks/        useTransactions, useTransactionFormModal, useTransactionForm, useTransactionDetails,
-                    useTransactionDelete
+                    useTransactionDelete, useReceiptPicker (validação e compressão do arquivo escolhido),
+                    useReceiptAttach ("Anexar comprovante" do detalhe) e useReceiptFile (blob → object URL)
       utils/        summary.js (resposta do resumo → valores do dashboard e do fechamento, sinal e altura
-                    das barras), formErrors.js (erros da API → campos do formulário) e transaction.js
-                    (rótulo do tipo, se é editável, corpo da requisição, uniqueById); funções puras
+                    das barras), formErrors.js (erros da API → campos do formulário), transaction.js
+                    (rótulo do tipo, se é editável, corpo da requisição, comparação, uniqueById) e
+                    receipt.js (tipos, limite, mensagens, nome do upload, erros da API); funções puras
       schemas/      transactionSchema (Zod)
-      components/   TransactionFormModal, TransactionDetailsModal, TransactionList (linhas clicáveis e
-                    placeholders), TransactionIcon
+      components/   TransactionFormModal, TransactionDetailsModal, TransactionReceipt (comprovante no
+                    detalhe), TransactionList (linhas clicáveis e placeholders), TransactionIcon
     period/         período compartilhado (Extrato, Relatório e Fechamento)
       context/      PeriodProvider
       hooks/        usePeriod e usePeriodSearchParams (período espelhado em `de`/`ate` da URL)
@@ -79,8 +81,8 @@ src/
   layouts/          AuthLayout (card das telas de autenticação) e AppLayout (área logada)
     app/            AppHeader, UserMenu e MainNav, usados pelo AppLayout
   lib/              infraestrutura sem regra de negócio: http.js (cliente HTTP), storage.js (localStorage),
-                    format.js (moeda, data, iniciais, meses) e date.js (hoje e mês atual em America/Sao_Paulo,
-                    leitura de meses AAAA-MM)
+                    format.js (moeda, data, iniciais, meses), date.js (hoje e mês atual em America/Sao_Paulo,
+                    leitura de meses AAAA-MM) e image.js (compressão de imagem antes do upload)
   pages/            telas fora de uma feature (ComingSoonPage)
   styles/           index.css: Tailwind e tokens visuais
 ```
@@ -146,16 +148,18 @@ Limitações conhecidas, apontadas no code review e no QA do #5:
 
 ## Cliente HTTP
 
-`src/lib/http.js` exporta a função `http(path, { method, body, auth })`, usada pelas chamadas das features (por exemplo, `features/auth/api/authApi.js`).
+`src/lib/http.js` exporta a função `http(path, { method, body, auth, responseType })`, usada pelas chamadas das features (por exemplo, `features/auth/api/authApi.js`).
 
-- Monta a URL com o `API_URL` (ver [Configuração](#configuração)) e envia e recebe JSON.
+- Monta a URL com o `API_URL` (ver [Configuração](#configuração)). Por padrão, envia e recebe JSON.
+- `body` comum é convertido com `JSON.stringify` e vai com `Content-Type: application/json`. Um `FormData` vai como está e **sem** `Content-Type`: o navegador monta o `multipart/form-data` com o `boundary`. É assim que o comprovante é enviado (`uploadReceipt`, campo `file`).
+- `responseType: 'blob'` devolve o corpo como `Blob` (download de arquivo, como em `getReceiptContent`) e manda `Accept: */*`, porque a API responde com o tipo do arquivo e recusaria (`406`) um `Accept: application/json`. O padrão, `'json'`, manda `Accept: application/json`.
 - Com `auth: true` (padrão), envia `Authorization: Bearer <token>` quando há sessão. O login usa `auth: false`.
-- Devolve o corpo da resposta já convertido de JSON, ou `null` se o corpo não for JSON.
-- Em erro, lança um `ApiError` com `message`, `status` e `details`, lidos do formato padrão de erro da API ([API: erros](api/errors.md)):
+- Devolve o corpo da resposta já convertido de JSON, ou `null` se o corpo não for JSON (ou o `Blob`, com `responseType: 'blob'`).
+- Em erro, com qualquer `responseType`, o corpo é lido como JSON e lança um `ApiError` com `message`, `status` e `details`, lidos do formato padrão de erro da API ([API: erros](api/errors.md)):
 
 | Situação | `message` | `status` |
 |---|---|---|
-| Falha de rede (API fora do ar, CORS) | `Não foi possível conectar ao servidor` | `0` |
+| Falha de rede (API fora do ar, CORS), inclusive no meio da leitura de um `blob` | `Não foi possível conectar ao servidor` | `0` |
 | Resposta de erro com corpo no formato da API | o `message` da resposta | o status HTTP |
 | Resposta de erro sem `message` (por exemplo, HTML de um proxy) | `Erro inesperado. Tente novamente.` | o status HTTP |
 
@@ -238,15 +242,81 @@ O `TransactionFormProvider` guarda se o modal está aberto e expõe, pelo hook `
 | Descrição | Espaços nas pontas são removidos | `Informe a descrição do lançamento.` |
 | Data | `type="date"`, padrão hoje, `max` = hoje, com "hoje" no fuso `America/Sao_Paulo` (`todayISO()` de `lib/date.js`, igual à API). Data depois de hoje é recusada (comparação de strings `YYYY-MM-DD` com o `todayISO()` no momento da validação), com a mesma mensagem da API | `Informe a data do lançamento.` / `A data não pode ser no futuro.` |
 
-O campo Comprovante fica oculto até a issue de comprovantes no front, e o modal não envia `hasReceipt`. O `FileField` continua em `components/ui` para essa issue.
+| Comprovante | Opcional. Área tracejada "Tirar foto ou **escolher arquivo** · PDF, JPG ou PNG" (`FileField`), ver [Comprovante no modal](#comprovante-no-modal) | `Envie um arquivo PDF, JPG ou PNG.` / `O arquivo pode ter no máximo 5 MB.` |
 
 - Ao abrir, o foco vai para o campo Valor. Os erros aparecem embaixo de cada campo, e o foco vai para o primeiro campo com erro.
 - O botão principal muda de texto: "Registrar entrada" ou "Registrar saída".
-- Ao salvar, chama `create` do `TransactionsProvider`, que faz `POST /transactions` com `{ date, description, type, amountCents }` (o valor digitado convertido para centavos). Durante o envio, o botão mostra "Salvando…" com spinner e fica desabilitado, e o modal não fecha: `Esc` e o clique no overlay são ignorados, e o "×" e o "Cancelar" ficam desabilitados (`dismissible={false}` no `Modal`). Assim ninguém fecha achando que cancelou e lança de novo.
+- Ao salvar, chama `create` do `TransactionsProvider`, que faz `POST /transactions` com `{ date, description, type, amountCents }` (o valor digitado convertido para centavos) e, se houver comprovante, `attachReceipt` (`PUT /transactions/{id}/receipt`; ver [Comprovante no modal](#comprovante-no-modal)). Durante o envio, o botão mostra "Salvando…" com spinner e fica desabilitado, e o modal não fecha: `Esc` e o clique no overlay são ignorados, e o "×" e o "Cancelar" ficam desabilitados (`dismissible={false}` no `Modal`). Assim ninguém fecha achando que cancelou e lança de novo.
 - Com sucesso (`201`), o modal fecha, o `version` sobe (o dashboard recarrega) e aparece o toast "Entrada de R$ 25,00 registrada." (ou "Saída de ..."), com o botão "Desfazer".
 - Um `400` com `details` mostra cada mensagem no campo correspondente (`amountCents` → Valor, `description` → Descrição, `date` → Data), com foco no primeiro campo com erro na ordem do formulário. O mapeamento fica em `utils/formErrors.js` (`mapApiError`).
 - Os demais erros (falha de rede, `500`, `400` sem campo conhecido) aparecem num `Alert` no topo do formulário, que some quando o usuário edita qualquer campo ou troca o tipo. O modal continua aberto, com o que foi digitado.
-- O "Desfazer" chama `remove(id)`, que faz `DELETE /transactions/{id}` e sobe o `version`. Com sucesso, troca o toast por "Lançamento desfeito."; se falhar, por "Não foi possível desfazer." (variante `error`). Cliques repetidos no mesmo "Desfazer" enquanto o `DELETE` está em andamento são ignorados.
+- O "Desfazer" chama `remove(id)`, que faz `DELETE /transactions/{id}` (a API apaga junto o comprovante) e sobe o `version`. Com sucesso, troca o toast por "Lançamento desfeito."; se falhar, por "Não foi possível desfazer." (variante `error`). Cliques repetidos no mesmo "Desfazer" enquanto o `DELETE` está em andamento são ignorados.
+
+### Comprovantes
+
+Cada lançamento pode ter um comprovante (PDF, JPEG ou PNG, até 5 MB), guardado pela API ([API: comprovantes](api/attachments.md)). O lançamento vem com `receipt` (`id`, `fileName`, `contentType`, `sizeBytes`, `archivedIn`) ou `null`, inclusive na lista.
+
+#### Comprovante no modal
+
+O campo fica no fim do formulário, no modo novo e no de edição. O `<input type="file">` tem `accept="application/pdf,image/jpeg,image/png"` e **não** tem `capture`: no celular, o sistema oferece câmera, fotos e arquivos.
+
+Ao escolher um arquivo (`useReceiptPicker`):
+
+1. **Tipo**: pelo `type` do arquivo (ou pela extensão, se o navegador não informar o tipo). Fora de PDF, JPEG e PNG: `Envie um arquivo PDF, JPG ou PNG.`, e o campo continua com o que tinha antes.
+2. **Compressão** (só JPEG e PNG, ver [Compressão de imagem](#compressão-de-imagem)): enquanto roda, o campo mostra um spinner com "Preparando imagem…" e o botão de salvar fica desabilitado. `Esc` e "Cancelar" continuam fechando o modal; o resultado de uma compressão que termina depois disso é descartado.
+3. **Tamanho**, já depois da compressão: acima de 5 MB (5 × 1024 × 1024 bytes, o mesmo limite da API): `O arquivo pode ter no máximo 5 MB.`. Arquivo vazio: `Selecione um arquivo.` (a mesma mensagem da API). Nada é enviado: acima de 6 MB a requisição pode ficar pendurada em alguns ambientes, então o front nunca manda arquivo acima do limite.
+
+Com arquivo escolhido, o campo mostra o clipe, o nome e "Remover". No modo edição, o comprovante atual aparece com o nome, "Trocar" e "Remover". O campo mostra o que o lançamento vai ter depois de salvar: "Trocar" escolhe outro arquivo (enviado com `PUT` ao salvar) e "Remover" deixa o campo vazio (o atual sai com `DELETE /transactions/{id}/receipt` ao salvar). Nada vai para a API antes de salvar.
+
+Foco: ao escolher, o foco vai para o controle que aparece no lugar (o "Preparando imagem…" enquanto comprime, depois "Remover" ou "Trocar"); ao remover, para a área de escolha; com erro, fica no controle do campo. Assim o foco nunca cai no `body`, e o `Esc` continua fechando o modal (ele é escutado no `document`, ver [Componentes de UI](#componentes-de-ui)).
+
+**Criar.** `POST /transactions` e, se houver arquivo, `PUT /transactions/{id}/receipt`. Na segunda etapa, o botão mostra "Enviando comprovante…". Se só o upload falhar (rede, `500`, e também `400` ou `413`), o lançamento já existe: o modal fecha, o `version` sobe e aparece o toast de erro "Lançamento salvo, mas o comprovante não foi enviado. Anexe pelo detalhe.", sem "Desfazer". Com sucesso, o toast de sempre ("Entrada de R$ 25,00 registrada.", com "Desfazer").
+
+**Editar.** Primeiro o `PUT /transactions/{id}` dos campos, depois o `PUT` ou `DELETE` do comprovante.
+
+- Os campos são comparados com os **últimos dados salvos** (não com os de quando o modal abriu). Se só o comprovante mudou, o `PUT` do lançamento é pulado e o toast é "Comprovante atualizado." ou "Comprovante removido.", sem "Desfazer".
+- Se os campos mudaram (ou nada mudou), o toast é "Lançamento atualizado." com "Desfazer", que volta só os campos para os valores de quando o modal abriu. O comprovante trocado ou removido não volta: a API já apagou o anterior.
+- Se a etapa do comprovante falhar, o modal continua aberto e a mensagem aparece no campo Comprovante, com foco nele. Os campos já foram salvos e o `version` já subiu (lista e resumo mostram a mudança, mesmo que o usuário cancele em seguida); salvar de novo refaz só o que falta.
+- Um `DELETE` que volta `404 Comprovante não encontrado` (o comprovante já tinha saído, por exemplo numa remoção repetida ou feita por outra pessoa) conta como removido. O `404 Lançamento não encontrado` continua sendo erro.
+
+**Erros da API no campo** (`receiptErrorMessage`): o `400` vem com `message: "Dados inválidos"` e o texto útil em `details[].message` do campo `file` (`Envie um arquivo PDF, JPG ou PNG.`, `Selecione um arquivo.`); é esse texto que aparece. O `413` (`Arquivo muito grande: o máximo é 5 MB.`) e os demais (`404`, `500`, rede) aparecem com o `message` da resposta. Valem para o editar e para o "Anexar comprovante" do detalhe; no criar, qualquer falha do upload fecha o modal com o toast acima.
+
+**Envios repetidos.** O salvar ignora um segundo envio enquanto o primeiro está em andamento (inclusive um duplo clique antes de o botão ficar desabilitado), e os controles do campo ficam desabilitados durante o envio. O "Anexar comprovante" do detalhe também só aceita um envio por vez. A API não trava pedidos simultâneos no mesmo comprovante (deixaria anexo órfão ou responderia `500`, ver [API: limitações](api/attachments.md#limitações-conhecidas)).
+
+**Nome do arquivo.** O nome vai no cabeçalho da parte do multipart. Acima de uns 430 bytes, a API responde um `413` enganoso; por isso o front corta o nome enviado em 200 bytes UTF-8, mantendo a extensão (`uploadFileName`). A API ainda corta o nome salvo em 150 caracteres.
+
+#### Compressão de imagem
+
+`compressImage(file)`, em `src/lib/image.js` (fica em `lib/` para ser reaproveitada pelos anexos das Tabelas, #26), recebe um `File` e devolve um `File`, sem biblioteca:
+
+- Só para JPEG e PNG. PDF (e qualquer outro tipo) volta como está, byte a byte.
+- Lê com `createImageBitmap(file, { imageOrientation: 'from-image' })`, para respeitar a rotação do EXIF (foto de celular tirada em pé).
+- Reduz para no máximo **1600 px no maior lado** (não amplia imagem menor), num `canvas` com fundo branco (PNG com transparência não fica preto), e exporta com `canvas.toBlob(…, 'image/jpeg', 0.8)`. PNG também vira JPEG.
+- Mantém o nome, trocando a extensão para `.jpg` (`foto.png` → `foto.jpg`).
+- O EXIF não é copiado (some também a localização da foto).
+- Se o resultado não ficar menor que o original, ou se a compressão falhar (navegador sem suporte, imagem corrompida, arquivo que não é imagem de verdade), devolve o **original**, e aí vale a validação de 5 MB. Um PNG pequeno e simples (um ícone) costuma ficar maior em JPEG e vai como PNG.
+- Fecha o `ImageBitmap` (`close()`) e zera o `canvas` depois de usar.
+
+Medido no navegador (Chrome) contra a API: uma foto JPEG de 4000 × 3000 com rotação EXIF (5,3 MB) chegou com 1200 × 1600, em pé, com 214 KB; um print PNG de 900 × 1400 com transparência (110 KB) chegou como JPEG com fundo branco.
+
+#### Comprovante no detalhe
+
+A seção "Comprovante" do [detalhe do lançamento](#detalhe-do-lançamento) (`TransactionReceipt`) tem três estados:
+
+| Estado | Mostra |
+|---|---|
+| Com comprovante | Cartão com miniatura (imagem: `GET /attachments/{id}/content` com `responseType: 'blob'` → `URL.createObjectURL`; PDF: ícone de documento, sem baixar nada ao abrir), nome do arquivo e "Toque para ver em tela cheia". O cartão inteiro é um botão que abre o arquivo numa aba nova; ao lado, "Baixar" salva com o nome original (`<a download>` sobre o object URL; o `Content-Disposition` não é legível pelo front em outra origem). Enquanto a miniatura carrega, um `Skeleton` no lugar dela; se o download falhar, a mensagem da API aparece abaixo do cartão, e tocar de novo tenta outra vez |
+| Arquivado (`receipt.archivedIn`) | Ícone de arquivo, nome e "Arquivado no backup **&lt;arquivo&gt;**.", sem miniatura nem download |
+| Sem comprovante | "Sem comprovante anexado." e o botão "Anexar comprovante" |
+
+- **Anexar** vale para lançamento de qualquer `origin` (`MANUAL`, `CANTINA`, `FIADO`): abre o seletor de arquivo, aplica as mesmas regras do modal (tipo, compressão, 5 MB) e envia na hora (`PUT /transactions/{id}/receipt`). O botão mostra "Preparando imagem…" e depois "Enviando comprovante…", sem perder o foco. Durante o envio, a janela não fecha (`dismissible={false}`) e "Editar"/"Excluir" ficam desabilitados. Com sucesso, a janela passa a mostrar o cartão (com o lançamento devolvido pela API), o foco vai para ele e o `version` sobe. Erros (do front ou da API) aparecem abaixo do botão.
+- **Trocar e remover** ficam no modal de edição ("Editar"), então só para lançamentos `MANUAL`. Num lançamento da Cantina, dá para anexar quando não há comprovante, mas não trocar nem remover pela tela.
+- **"Tela cheia"**: com o arquivo já carregado (imagem), abre o object URL numa aba nova. Para PDF, abre a aba na hora do toque (para o navegador não bloquear o pop-up), baixa o arquivo e só então leva a aba até ele; se o download falhar, a aba é fechada.
+- **Object URLs**: cada cartão cria no máximo um, e ele é liberado (`revokeObjectURL`) ao fechar a janela, ao trocar de lançamento ou de comprovante (o cartão é remontado por `receipt.id`) e ao desmontar. Uma resposta que chega depois de a janela fechar é descartada sem criar URL. A aba aberta em "tela cheia" já carregou o arquivo e continua mostrando-o.
+
+#### Nas listas
+
+Nas linhas do Extrato e dos "Últimos lançamentos" do dashboard (`TransactionList`), um clipe ao lado da data indica que o lançamento tem comprovante (leitor de tela ouve "Com comprovante"); com `archivedIn`, aparece também a etiqueta "Comprovante arquivado".
 
 ### Período compartilhado
 
@@ -347,7 +417,7 @@ O `TransactionDetailsProvider` expõe `openTransactionDetails(transaction)` pelo
 
 - **Cabeçalho**: ícone do tipo, descrição (`h2`, título da janela) e "Entrada · 15/11/2026" (ou "Saída", "Cantina").
 - **Valor**: linha "Valor" com o valor grande, com sinal e cor.
-- **Comprovante**: por enquanto sempre "Sem comprovante anexado.", mesmo que o lançamento tenha `receipt` na API ([API: comprovantes](api/attachments.md), #36). Ver, baixar e anexar vêm na issue de comprovantes do front (#19).
+- **Comprovante**: miniatura, "tela cheia" e "Baixar"; "Arquivado no backup …"; ou "Sem comprovante anexado." com "Anexar comprovante" (ver [Comprovante no detalhe](#comprovante-no-detalhe)). A janela guarda o lançamento devolvido pela API depois de anexar, e é ele que vai para o "Editar".
 - **`origin` `MANUAL`**: botões **Excluir** e **Editar** (empilhados no mobile).
 - **`origin` `CANTINA` ou `FIADO`**: o texto "Este valor veio da Cantina. Para mudar, edite pela tela Cantina." e o botão "Abrir cantina" (link para `/cantina`, que fecha a janela). Sem Editar e sem Excluir.
 
@@ -361,7 +431,7 @@ Dois cliques (`useTransactionDelete`). O primeiro troca o botão para "Confirmar
 
 #### Editar
 
-Fecha o detalhe e abre o modal de lançamento em modo edição: título "Editar lançamento", campos preenchidos com os valores atuais (valor como `86,40`) e botão "Salvar alterações" ("Salvando…" durante o envio). Salvar chama `update(id, data)` (`PUT /transactions/{id}`).
+Fecha o detalhe e abre o modal de lançamento em modo edição: título "Editar lançamento", campos preenchidos com os valores atuais (valor como `86,40`), o comprovante atual com "Trocar" e "Remover", e botão "Salvar alterações" ("Salvando…" durante o envio, "Enviando comprovante…" no upload). Salvar chama `update(id, data)` (`PUT /transactions/{id}`) e, se o comprovante mudou, `attachReceipt` ou `removeReceipt` (ver [Comprovante no modal](#comprovante-no-modal)).
 
 - Com sucesso, o modal fecha, o `version` sobe e aparece "Lançamento atualizado." com "Desfazer", que faz `PUT` com os valores anteriores e troca o toast por "Alteração desfeita." (ou "Não foi possível desfazer.").
 - Erros `400` aparecem nos campos, como no "Novo lançamento"; `409`, `404` e falhas de rede aparecem no `Alert` do topo do formulário, e o modal continua aberto.
@@ -390,7 +460,7 @@ Do #32, apontadas no PR, no code review e no QA e aceitas para o merge:
 - Trocar o período do Fechamento refaz também o resumo do mês e os últimos lançamentos (são buscados juntos); se essa busca falhar, o painel todo mostra o alerta de erro.
 - O detalhe mostra os dados da linha clicada, sem buscar o lançamento de novo. Uma mudança feita em outra aba só aparece ao recarregar a lista; editar ou excluir um lançamento que mudou de origem nesse meio-tempo responde `409`, mostrado na janela.
 - O "Desfazer" da exclusão recria o lançamento com outro `id` e um `createdAt` novo: entre lançamentos da mesma data, ele passa a aparecer primeiro na lista.
-- O "Desfazer" da exclusão não traz de volta o comprovante. Desde o #36, `DELETE /transactions/{id}` apaga também o comprovante (linha e arquivo), e o `POST` do "Desfazer" recria o lançamento com `receipt: null`. Hoje só acontece com comprovante enviado direto pela API, porque o front ainda não envia comprovantes (#19).
+- O "Desfazer" da exclusão não traz de volta o comprovante. Desde o #36, `DELETE /transactions/{id}` apaga também o comprovante (linha e arquivo), e o `POST` do "Desfazer" recria o lançamento com `receipt: null`. Desde a #19 isso vale para os comprovantes enviados pela tela (ver as limitações da #19 abaixo).
 - Se a página seguinte do "Carregar mais" e uma recarga pelo `version` acontecerem ao mesmo tempo, a resposta do "Carregar mais" é descartada e é preciso clicar de novo.
 - O campo de busca do Extrato só lê `busca` da URL ao abrir a tela. Se a URL mudar com o Extrato aberto, o campo não acompanha. Exemplo: em `/extrato?tipo=OUT&busca=aluguel`, clicar em "Extrato" no menu leva a `/extrato` sem parâmetros; o período se mantém (vem do período compartilhado) e o tipo volta para Todos, mas o campo continua com "aluguel" e grava a busca de novo na URL. O resultado é `?busca=aluguel&de=…&ate=…`: a busca fica e o tipo, não.
 - A busca não tem limite de tamanho: nem o campo (sem `maxLength`) nem o `busca` da URL são cortados, e o texto vai inteiro para o `q` da API, que também não limita. Como a descrição tem no máximo 120 caracteres, uma busca mais longa que isso (sem contar espaços repetidos, que a API junta) não encontra nenhum lançamento. Com um link de busca muito longa (no QA, 30.000 caracteres), o nginx do front no Docker responde `414 Request-URI Too Large` ao carregar a página, e a tela fica em branco; com 7.000 caracteres, a tela funciona.
@@ -402,6 +472,15 @@ Do #34 (issue #17, Relatório), apontadas no PR, no code review e no QA e aceita
 - Períodos longos com muitos lançamentos fazem várias chamadas em sequência (uma a cada 200) antes de mostrar a tela, e todas as linhas ficam no DOM, sem paginação na tela. A impressão também leva a lista inteira: no QA, 12 meses com 1.212 lançamentos deram um PDF de 54 páginas.
 - Se uma recarga falhar depois que o relatório já carregou (pelo `version`, depois de criar, editar ou excluir um lançamento, ou no "Tentar novamente"), a tela mostra o alerta mas mantém os valores anteriores, e o "Imprimir / PDF" continua habilitado. Como o alerta é `print:hidden`, o PDF sai com os dados antigos e sem nenhum aviso. Um "Tentar novamente" que dê certo corrige. O mesmo acontece durante uma recarga pelo `version` ainda em andamento, até a resposta chegar, e com o Ctrl+P, que não passa pelo botão e imprime o que estiver na tela.
 - A impressão depende do navegador: margens, cabeçalho e rodapé do navegador (data, URL e número da página) e "Gráficos de plano de fundo" seguem o que estiver marcado na janela de impressão. Foram conferidos o PDF do Chromium e o WebKit com a mídia `print` emulada; Safari, Firefox e impressoras reais não foram testados.
+
+Da issue #19 (comprovantes), apontadas no PR e aceitas para o merge:
+
+- O "Desfazer" da exclusão recria o lançamento por `POST` e o comprovante não volta (a API já apagou o arquivo). O mesmo vale para o "Desfazer" de "Lançamento atualizado.": ele volta só os campos, não um comprovante trocado ou removido. O "Desfazer" de "Entrada … registrada." exclui o lançamento e, com ele, o comprovante.
+- Ao criar com comprovante, o `version` sobe duas vezes (depois do `POST` e depois do upload), então a tela aberta busca os dados duas vezes; a primeira resposta é descartada se a segunda busca já começou.
+- A compressão roda na thread principal (decodificar e desenhar no `canvas`). Com uma foto muito grande num celular mais simples, a tela pode travar por um instante ou a decodificação pode falhar por falta de memória; aí vai o original, se couber em 5 MB. Não foi medido em aparelho real.
+- A compressão depende de `createImageBitmap` e `canvas.toBlob`. Num navegador sem suporte, a foto vai sem compressão, e uma foto com mais de 5 MB é recusada no campo.
+- A aba de "tela cheia" mostra um `blob:` do próprio front. Depois que a janela de detalhe fecha, o URL é liberado: recarregar essa aba não funciona mais (o arquivo já aberto continua na tela).
+- Não foi testado com a câmera de um celular real, só com o modo dispositivo do Chrome (390 px, toque) e arquivos gerados com rotação EXIF.
 
 ## Dados da área logada
 
@@ -418,6 +497,9 @@ Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a
 | `createTransaction(data)` | `POST /transactions` com `{ date, description, type, amountCents }` |
 | `updateTransaction(id, data)` | `PUT /transactions/{id}`, mesmo corpo |
 | `deleteTransaction(id)` | `DELETE /transactions/{id}` (`204`, devolve `null`) |
+| `uploadReceipt(id, file)` | `PUT /transactions/{id}/receipt`, `FormData` com o arquivo em `file` (nome cortado por `uploadFileName`) |
+| `deleteReceipt(id)` | `DELETE /transactions/{id}/receipt` (`204`) |
+| `getReceiptContent(receiptId)` | `GET /attachments/{id}/content` com `responseType: 'blob'`; devolve o `Blob` |
 | `getSummary(from, to)` | `GET /transactions/summary?from=&to=` (meses `AAAA-MM`) |
 | `listAllTransactions(params)` | Várias `GET /transactions` com `size=200` e `page=0, 1, …` até acabar; devolve todos os itens (usada pelo Relatório) |
 
@@ -431,13 +513,16 @@ O `TransactionsProvider` não guarda lista nem cache. Ele expõe, pelo `useTrans
 | `create(data)` | Chama `createTransaction`, sobe o `version` e devolve o lançamento criado |
 | `update(id, data)` | Chama `updateTransaction`, sobe o `version` e devolve o lançamento atualizado |
 | `remove(id)` | Chama `deleteTransaction` e sobe o `version` |
+| `attachReceipt(id, file)` | Chama `uploadReceipt`, sobe o `version` e devolve o lançamento com o `receipt` novo |
+| `removeReceipt(id)` | Chama `deleteReceipt` e sobe o `version`. Um `404 Comprovante não encontrado` conta como removido |
 
 Cada tela busca os próprios dados com as funções de `transactionsApi.js` e coloca o `version` nas dependências do `useEffect`: quando ele muda, a busca é refeita (`useDashboardData`, `useStatementData` e `useReportData`). Se `create`, `update` ou `remove` falham, o `version` não muda e o erro chega a quem chamou. Não há biblioteca de cache (como React Query): uma mudança feita por outra pessoa, ou em outra aba, só aparece na próxima busca: ao recarregar a página, ao voltar para a tela (o dashboard busca de novo ao montar) ou depois de uma ação no próprio front.
 
 Modelo de um lançamento, com valores em **centavos inteiros** (a conversão para reais só acontece na exibição):
 
 ```js
-{ id, date: 'YYYY-MM-DD', description, type: 'IN' | 'OUT' | 'CANTINA', origin, amountCents, createdAt, updatedAt }
+{ id, date: 'YYYY-MM-DD', description, type: 'IN' | 'OUT' | 'CANTINA', origin, amountCents, createdAt, updatedAt,
+  receipt: { id, fileName, contentType, sizeBytes, archivedIn } | null }
 ```
 
 ### Fiados (mock)
@@ -466,7 +551,7 @@ Além dos componentes do login, `components/ui` tem:
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `Pill` | Botão em pílula com `aria-pressed`; pressionado, fica preto (`bg-brand`). Usado nos atalhos do seletor de período e nos filtros de tipo do Extrato. No mobile, tem no mínimo 44px de altura |
 | `Breadcrumb` | Trilha de navegação: recebe `items` (`{ label, to }`, os níveis acima, como links dentro de `<nav aria-label="Você está em">`) e, como `children`, o nível atual (o `h1` da tela). No mobile, só o último link aparece |
-| `FileField` | Área tracejada que abre o seletor de arquivo; com arquivo, mostra o nome e o botão "Remover". Ao escolher ou remover, o foco vai para o controle que aparece no lugar ("Remover" ou a área de escolha) |
+| `FileField` | Área tracejada que abre o seletor de arquivo. Recebe `fileName` (o que mostrar), `onSelect(file)`, `onRemove()`, `replaceable` (mostra "Trocar" ao lado de "Remover"), `preparing`/`preparingLabel` (spinner no lugar da área, com `aria-disabled`, sem perder o foco), `disabled` e `error`. Ao escolher ou remover, o foco vai para o controle que aparece no lugar (o de "preparando", depois "Trocar"/"Remover", ou a área de escolha) |
 | `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
 | `Alert` | Ganhou `action` (opcional): um elemento à direita da mensagem, como o botão "Tentar novamente" do dashboard. Sem `children`, não renderiza nada |
 | `Skeleton` | Placeholder cinza (`bg-line`, `aria-hidden`). Por padrão é inline, com 0.8em de altura, para ocupar uma linha de texto sem mudar a altura dela; com `inline={false}`, o tamanho vem todo do `className` ou do `style`. Pulsa só dentro de um elemento com `aria-busy="true"` e sem `prefers-reduced-motion` |
@@ -528,14 +613,14 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12, do #30, do #32 e do #34 (issue #17) e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17) e da issue #19 e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Fiados reais (a API da Cantina ainda não existe; ver [Fiados (mock)](#fiados-mock)) e comprovante dos lançamentos (o campo fica oculto no modal).
+- Fiados reais (a API da Cantina ainda não existe; ver [Fiados (mock)](#fiados-mock)).
 - Telas de Tabelas, Cantina, Configurações e Minha conta (hoje são a `ComingSoonPage`). "Abrir cantina" leva para a da Cantina.
 - Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
-- Comprovante no detalhe do lançamento (ver, baixar, anexar): a seção mostra sempre "Sem comprovante anexado.".
+- Trocar ou remover o comprovante de um lançamento da Cantina pela tela (só anexar, quando não há).
 - Tema escuro.
 - Testes automatizados. A verificação do front é o lint e o build ([Testes e CI](testing-and-ci.md#web)).
 
@@ -545,5 +630,6 @@ Ficaram fora do escopo do #5, do #12, do #30, do #32 e do #34 (issue #17) e não
 - [Configuração](configuration.md)
 - [API: autenticação](api/auth.md)
 - [API: lançamentos](api/transactions.md)
+- [API: comprovantes](api/attachments.md)
 - [API: erros](api/errors.md)
 - [Índice da documentação](README.md)
