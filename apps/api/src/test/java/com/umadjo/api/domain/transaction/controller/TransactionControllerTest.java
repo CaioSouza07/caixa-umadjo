@@ -109,7 +109,7 @@ class TransactionControllerTest {
     private static TransactionResponse response(UUID id) {
         Instant created = Instant.parse("2026-11-15T13:00:00Z");
         return new TransactionResponse(id, LocalDate.of(2026, 11, 15), "Oferta do culto de jovens", TransactionType.IN,
-                TransactionOrigin.MANUAL, 35000L, created, created, null);
+                TransactionOrigin.MANUAL, 35000L, created, created, null, null);
     }
 
     private static MockHttpServletRequestBuilder asCommon(MockHttpServletRequestBuilder request) {
@@ -183,6 +183,26 @@ class TransactionControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Corpo da requisição inválido"));
         verifyNoInteractions(service);
+    }
+
+    @Test
+    @DisplayName("GET /transactions/{id}: canteenId no JSON, null quando não há cantina ligada")
+    void canteenIdInResponse() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID manualId = UUID.randomUUID();
+        UUID canteenId = UUID.randomUUID();
+        Instant created = Instant.parse("2026-11-16T13:00:00Z");
+        when(service.findById(id)).thenReturn(new TransactionResponse(id, LocalDate.of(2026, 11, 16), "Cantina — Culto de jovens",
+                TransactionType.CANTINA, TransactionOrigin.CANTINA, 24500L, created, created, null, canteenId));
+        when(service.findById(manualId)).thenReturn(response(manualId));
+
+        mvc.perform(asCommon(get("/transactions/" + id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.origin").value("CANTINA"))
+                .andExpect(jsonPath("$.canteenId").value(canteenId.toString()));
+        mvc.perform(asCommon(get("/transactions/" + manualId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canteenId").isEmpty());
     }
 
     @Test
@@ -384,7 +404,7 @@ class TransactionControllerTest {
         TransactionResponse base = response(id);
         TransactionResponse withReceipt = new TransactionResponse(id, base.date(), base.description(), base.type(), base.origin(),
                 base.amountCents(), base.createdAt(), base.updatedAt(),
-                new ReceiptResponse(receiptId, "nota.pdf", "application/pdf", 183422L, null));
+                new ReceiptResponse(receiptId, "nota.pdf", "application/pdf", 183422L, null), null);
         when(service.attachReceipt(eq(id), any())).thenReturn(withReceipt);
         when(service.list(any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new TransactionPageResponse(List.of(withReceipt, response(UUID.randomUUID())), 0, 50, 2, 1));

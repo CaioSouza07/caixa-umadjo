@@ -24,8 +24,13 @@ import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
 import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
+import com.umadjo.api.infra.exception.exceptions.CanteenNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.DebtorNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.FiadoAlreadyResolvedException;
+import com.umadjo.api.infra.exception.exceptions.FiadoNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.NoOpenFiadosException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
 import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
@@ -74,6 +79,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(TransactionNotEditableException.class)
     public ResponseEntity<ErrorResponse> handleTransactionNotEditable(TransactionNotEditableException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler({ CanteenNotFoundException.class, DebtorNotFoundException.class, FiadoNotFoundException.class })
+    public ResponseEntity<ErrorResponse> handleCanteenResourceNotFound(RuntimeException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler({ FiadoAlreadyResolvedException.class, NoOpenFiadosException.class })
+    public ResponseEntity<ErrorResponse> handleFiadoConflict(RuntimeException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 

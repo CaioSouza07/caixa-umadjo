@@ -488,7 +488,7 @@ Do #38 (issue #19, comprovantes), apontadas no PR, no code review e no QA e acei
 
 ## Dados da área logada
 
-Os lançamentos vêm da API desde o #30; os fiados continuam mock até a API e a tela da Cantina existirem ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
+Os lançamentos vêm da API desde o #30; os fiados continuam mock até a tela da Cantina existir (#21; a [API da Cantina](api/canteens.md) já existe) ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)).
 
 ### Lançamentos pela API
 
@@ -531,7 +531,7 @@ Modelo de um lançamento, com valores em **centavos inteiros** (a conversão par
 
 ### Fiados (mock)
 
-A API ainda não tem endpoints de cantina. Os fiados são gerados em memória pelo `useFiados()`, quando o dashboard monta: recarregar a página volta aos mocks.
+A [API da Cantina](api/canteens.md) já existe, mas o front ainda não a usa (fica para a #21). Os fiados são gerados em memória pelo `useFiados()`, quando o dashboard monta: recarregar a página volta aos mocks.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -621,7 +621,7 @@ Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17) e do #3
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Fiados reais (a API da Cantina ainda não existe; ver [Fiados (mock)](#fiados-mock)).
+- Fiados reais (a API da Cantina existe, mas a tela ainda não: #21; ver [Fiados (mock)](#fiados-mock)).
 - Telas de Tabelas, Cantina, Configurações e Minha conta (hoje são a `ComingSoonPage`). "Abrir cantina" leva para a da Cantina.
 - Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
 - Trocar ou remover o comprovante de um lançamento da Cantina pela tela (só anexar, quando não há).

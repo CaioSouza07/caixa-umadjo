@@ -25,8 +25,8 @@ Lançamentos do caixa ([API: lançamentos](api/transactions.md)). Valores em cen
 |---|---|---|
 | `id` | `UUID` | Chave primária, gerada pela aplicação |
 | `date` | `DATE` | `NOT NULL`. Data do lançamento; a API recusa data depois de hoje (fuso de São Paulo) |
-| `description` | `VARCHAR(120)` | `NOT NULL`. Salva com `trim` e espaços internos colapsados |
-| `description_search` | `VARCHAR(120)` | `NOT NULL`. A descrição em minúsculas, sem acentos e com espaços colapsados, usada pela busca |
+| `description` | `VARCHAR(200)` | `NOT NULL`. Salva com `trim` e espaços internos colapsados. O `POST`/`PUT /transactions` aceita até 120 caracteres; os 200 da coluna (desde a `V5`, antes 120) cabem as descrições geradas pela Cantina, que chegam a 189 |
+| `description_search` | `VARCHAR(200)` | `NOT NULL`. A descrição em minúsculas, sem acentos e com espaços colapsados, usada pela busca. Mesmo tamanho de `description` |
 | `type` | `VARCHAR(10)` | `NOT NULL`. Constraint `transactions_type_check`: `IN`, `OUT` ou `CANTINA` |
 | `origin` | `VARCHAR(10)` | `NOT NULL`, padrão `MANUAL`. Constraint `transactions_origin_check`: `MANUAL`, `CANTINA` ou `FIADO`. Só `MANUAL` pode ser editado ou excluído por `/transactions` |
 | `amount_cents` | `BIGINT` | `NOT NULL`. Constraint `transactions_amount_cents_check`: `> 0` |
@@ -34,7 +34,7 @@ Lançamentos do caixa ([API: lançamentos](api/transactions.md)). Valores em cen
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`. Atualizado pela API a cada `PUT` |
 | `receipt_id` | `UUID` | Nulo. Comprovante do lançamento, `REFERENCES attachments (id)`. Constraint `transactions_receipt_id_key`: `UNIQUE` (um anexo pertence a um lançamento só) |
 
-Índice `transactions_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A exclusão é física, sem soft delete, e o lançamento não guarda quem o criou. Excluir o lançamento apaga também o comprovante (a linha em `attachments` na mesma transação e o arquivo do storage depois do commit). Entidade: `domain/transaction/entity/Transaction.java`.
+Índice `transactions_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A exclusão é física, sem soft delete, e o lançamento não guarda quem o criou. Os lançamentos `CANTINA` e `FIADO` são ligados às cantinas e aos fiados pelas colunas `canteens.transaction_id` e `fiados.payment_transaction_id`, não por uma coluna em `transactions`. Excluir o lançamento apaga também o comprovante (a linha em `attachments` na mesma transação e o arquivo do storage depois do commit). Entidade: `domain/transaction/entity/Transaction.java`.
 
 ### `attachments`
 
@@ -51,6 +51,50 @@ Metadados dos comprovantes ([API: comprovantes](api/attachments.md)). O arquivo 
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
 
 Banco e storage não são uma transação só: o arquivo é gravado antes da linha (e apagado se a transação não confirmar), e arquivos removidos ou substituídos só saem do storage depois do commit. Uma falha nessa remoção deixa um arquivo órfão no storage, sem linha no banco, registrada como aviso no log. Entidade: `domain/attachment/entity/Attachment.java`.
+
+### `canteens`
+
+Cantinas (eventos com venda de comida) ([API: cantinas](api/canteens.md)).
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `name` | `VARCHAR(80)` | `NOT NULL`. Nome do evento, com `trim` e espaços colapsados |
+| `date` | `DATE` | `NOT NULL`. Data da cantina; a API recusa data depois de hoje (fuso de São Paulo) |
+| `received_cents` | `BIGINT` | `NOT NULL`, padrão `0`. Constraint `canteens_received_cents_check`: `>= 0`. O Recebido: valor recebido na hora mais os fiados pagos. Somado no banco (`received_cents = received_cents + x`) a cada fiado recebido |
+| `transaction_id` | `UUID` | Nulo. O lançamento `CANTINA` gerado quando o recebido é maior que zero. `REFERENCES transactions (id) ON DELETE SET NULL`. Constraint `canteens_transaction_id_key`: `UNIQUE` |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
+
+Índice `canteens_date_created_at_idx` em `(date DESC, created_at DESC)`, a ordem da lista. A entidade não regrava `received_cents` (coluna `updatable = false`): só o `UPDATE` atômico mexe nela. Entidade: `domain/canteen/entity/Canteen.java`.
+
+### `debtors`
+
+Pessoas que pegaram fiado.
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `name` | `VARCHAR(80)` | `NOT NULL`. Nome exibido: o primeiro cadastrado, com `trim` e espaços colapsados |
+| `name_key` | `VARCHAR(80)` | `NOT NULL`. Constraint `debtors_name_key_key`: `UNIQUE`. O nome sem acento, em minúsculas e com espaços (inclusive Unicode) colapsados: identifica a pessoa |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
+
+A pessoa é criada com `INSERT … ON CONFLICT (name_key) DO NOTHING` seguido de uma leitura, para que dois pedidos simultâneos com o mesmo nome caiam na mesma linha sem erro. Entidade: `domain/canteen/entity/Debtor.java`.
+
+### `fiados`
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `canteen_id` | `UUID` | `NOT NULL`, `REFERENCES canteens (id)` |
+| `debtor_id` | `UUID` | `NOT NULL`, `REFERENCES debtors (id)` |
+| `description` | `VARCHAR(80)` | `NOT NULL`. O que a pessoa pegou; vazia vira `Itens da cantina` |
+| `amount_cents` | `BIGINT` | `NOT NULL`. Constraint `fiados_amount_cents_check`: `> 0` |
+| `status` | `VARCHAR(10)` | `NOT NULL`. Constraint `fiados_status_check`: `OPEN`, `PAID` ou `FORGIVEN` |
+| `resolved_at` | `TIMESTAMPTZ` | Nulo. Quando foi recebido ou perdoado. Constraint `fiados_resolved_at_check`: nulo se e só se `status = 'OPEN'` |
+| `payment_transaction_id` | `UUID` | Nulo. O lançamento `FIADO` que pagou o fiado (o mesmo para todos os fiados de um "receber tudo"). `REFERENCES transactions (id) ON DELETE SET NULL` |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
+
+Índices `fiados_debtor_id_status_idx` em `(debtor_id, status)`, `fiados_canteen_id_idx` em `(canteen_id)` e `fiados_payment_transaction_id_idx` em `(payment_transaction_id)` (o `canteenId` dos lançamentos). Receber e perdoar travam as linhas com `SELECT … FOR UPDATE` antes de mudar o status. Entidade: `domain/canteen/entity/Fiado.java`.
 
 ### `cash_settings`
 
@@ -74,6 +118,7 @@ Ficam em `apps/api/src/main/resources/db/migration` e são aplicadas pelo Flyway
 | V2 | `V2__add-role-to-users.sql` | Adiciona a coluna `role` e a constraint `users_role_check` |
 | V3 | `V3__create-transactions-and-cash-settings.sql` | Cria `transactions` (com checks e o índice da lista) e `cash_settings`, já com a linha `id = 1` |
 | V4 | `V4__create-attachments-and-transaction-receipt.sql` | Cria `attachments` e adiciona `transactions.receipt_id` (FK para `attachments`, `UNIQUE`) |
+| V5 | `V5__create-canteens-debtors-and-fiados.sql` | Aumenta `transactions.description` e `description_search` de 120 para 200 caracteres (sem mexer nos dados) e cria `canteens`, `debtors` e `fiados`, com checks e índices |
 
 Regras:
 
@@ -93,10 +138,11 @@ Os scripts de `scripts/` cobrem o ciclo do banco do Docker. Detalhes de cada um 
 | Abrir o `psql` | `./scripts/db-psql.sh` |
 | Rodar uma consulta | `./scripts/db-psql.sh -c "select email, role, active from users"` |
 | Ver os últimos lançamentos | `./scripts/db-psql.sh -c "select date, type, origin, amount_cents, description from transactions order by date desc, created_at desc limit 10"` |
+| Ver quem está devendo | `./scripts/db-psql.sh -c "select d.name, sum(f.amount_cents) from fiados f join debtors d on d.id = f.debtor_id where f.status = 'OPEN' group by d.name order by 2 desc"` |
 | Ver os últimos comprovantes | `./scripts/db-psql.sh -c "select a.created_at, a.original_name, a.content_type, a.size_bytes, a.storage_key from attachments a order by a.created_at desc limit 10"` |
 | Criar ou recuperar o admin | `./scripts/db-create-admin.sh <senha>` |
 
-Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Com a API rodando fora do Docker, os arquivos ficam em `apps/api/data/uploads` (ou num bucket S3), e o `db-purge.sh` não os apaga: sobram arquivos sem linha no banco. Para apagar só os comprovantes, ou limpar também essa pasta, ver [Configuração](configuration.md#anexos-no-docker).
+Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento, cantina, fiado nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Com a API rodando fora do Docker, os arquivos ficam em `apps/api/data/uploads` (ou num bucket S3), e o `db-purge.sh` não os apaga: sobram arquivos sem linha no banco. Para apagar só os comprovantes, ou limpar também essa pasta, ver [Configuração](configuration.md#anexos-no-docker).
 
 ## Veja também
 
@@ -104,4 +150,5 @@ Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes,
 - [Configuração](configuration.md)
 - [API: autenticação](api/auth.md)
 - [API: lançamentos](api/transactions.md)
+- [API: cantinas](api/canteens.md)
 - [Índice da documentação](README.md)

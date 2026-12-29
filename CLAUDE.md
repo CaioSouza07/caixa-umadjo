@@ -59,7 +59,7 @@ em `docs/adr/`, tudo no mesmo PR.
 
 ## Arquitetura da API
 - `domain/<entidade>/` → `controller`, `dto`, `entity`, `mapper`, `repository`, `service`
-  (hoje: `user`, `transaction`, `attachment` e `settings`)
+  (hoje: `user`, `transaction`, `attachment`, `settings` e `canteen`, que reúne cantinas, pessoas e fiados)
 - `infra/` → preocupações transversais (`authentication`, `exception`, `storage`, `time`, `validation`)
 - Controllers de domínio ficam em `domain/<entidade>/controller`; só o de autenticação (`AuthController`)
   fica em `infra/authentication/controller` (ADR 0007)
@@ -68,6 +68,10 @@ em `docs/adr/`, tudo no mesmo PR.
 - Lançamentos e saldo de abertura: `/transactions` e `/settings/cash` (ver `docs/api/transactions.md`, inclusive as
   limitações conhecidas). As queries nativas do resumo e as `Specifications` da lista não rodam em nenhum teste
   automatizado (só mockadas): mudou SQL ou filtro, testar à mão contra o Postgres
+- Cantina: `/canteens`, `/debtors` e `/fiados` (ver `docs/api/canteens.md`). Os lançamentos `CANTINA`/`FIADO` nascem pelo
+  `TransactionService.createGenerated`; receber/perdoar travam os fiados (`FOR UPDATE`) e somam o Recebido com `UPDATE` atômico,
+  sempre em ordem de id; pessoa nova por `name_key` com `INSERT … ON CONFLICT DO NOTHING`. As consultas agregadas e as travas
+  também só rodam mockadas nos testes: mudou, testar à mão contra o Postgres (inclusive pedidos simultâneos)
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
 - Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
@@ -87,7 +91,7 @@ em `docs/adr/`, tudo no mesmo PR.
   lista: expõe `create`, `update`, `remove`, `attachReceipt`, `removeReceipt` e um contador `version`; cada tela busca os próprios dados num hook
   (ex.: `useDashboardData`, `useStatementData`) e refaz a busca quando `version` muda. Sem biblioteca de cache
   (ADR 0009). Período compartilhado (Extrato, Relatório e Fechamento) no `PeriodProvider`; no Extrato e no Relatório, o
-  período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Fiados (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
+  período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Fiados (`features/cantina`) ainda são mock em memória (a API da Cantina já existe, mas a tela só vem na #21; recarregar volta aos mocks, ADR 0006).
   Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
   `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton`, `Pill`, `Breadcrumb` e `toast/`);
