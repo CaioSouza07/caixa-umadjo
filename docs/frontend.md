@@ -311,7 +311,7 @@ A `ReportPage` (`features/report`) mostra o fechamento de um período, com o mê
 
 Exemplo: `/relatorio?de=2026-09&ate=2026-11`. Trocar o período pelo seletor atualiza o provider, a URL e refaz as buscas.
 
-**Cabeçalho.** Breadcrumb "Dashboard › Relatório · Set 2026 – Nov 2026" (o `h1` é "Relatório" com o período em cinza). Ações: "Alterar período" (`PeriodButton` com `label`, abre o [seletor](#seletor-de-período)) e "Imprimir / PDF" (`window.print()`, desabilitado até os dados chegarem). No mobile, as duas ações ficam lado a lado.
+**Cabeçalho.** Breadcrumb "Dashboard › Relatório · Set 2026 – Nov 2026" (o `h1` é "Relatório" com o período em cinza). Ações: "Alterar período" (`PeriodButton` com `label`, abre o [seletor](#seletor-de-período)) e "Imprimir / PDF" (`window.print()`, desabilitado até os dados chegarem; a regra é só `data == null`, então ele continua habilitado se uma recarga falhar depois, ver [Limitações conhecidas](#limitações-conhecidas)). No mobile, as duas ações ficam lado a lado.
 
 **Dados** (`useReportData`), buscados juntos e refeitos quando o período, o `version` ou o "Tentar novamente" mudam:
 
@@ -395,11 +395,12 @@ Do #32, apontadas no PR, no code review e no QA e aceitas para o merge:
 - A busca não tem limite de tamanho: nem o campo (sem `maxLength`) nem o `busca` da URL são cortados, e o texto vai inteiro para o `q` da API, que também não limita. Como a descrição tem no máximo 120 caracteres, uma busca mais longa que isso (sem contar espaços repetidos, que a API junta) não encontra nenhum lançamento. Com um link de busca muito longa (no QA, 30.000 caracteres), o nginx do front no Docker responde `414 Request-URI Too Large` ao carregar a página, e a tela fica em branco; com 7.000 caracteres, a tela funciona.
 - No seletor de período, atalhos que dão o mesmo período ficam pretos ao mesmo tempo (por exemplo, "Últimos 12 meses" e "Este ano" em dezembro; ver [Seletor de período](#seletor-de-período)). É só visual: o período aplicado é o mesmo.
 
-Do #34 (issue #17, Relatório):
+Do #34 (issue #17, Relatório), apontadas no PR, no code review e no QA e aceitas para o merge:
 
 - A lista de lançamentos é buscada página a página, sem um retrato único do banco. Se alguém criar ou excluir um lançamento do período entre uma página e outra, um item pode se repetir (é removido por `id`) ou ficar de fora, e o resumo pode não bater com a lista até a próxima busca. Lançamentos criados pelo próprio front sobem o `version` e refazem tudo.
-- Períodos longos com muitos lançamentos fazem várias chamadas em sequência (uma a cada 200) antes de mostrar a tela, e todas as linhas ficam no DOM, sem paginação na tela.
-- A impressão depende do navegador: margens, cabeçalho e rodapé do navegador (data, URL e número da página) e "Gráficos de plano de fundo" seguem o que estiver marcado na janela de impressão. Só o Chrome/Edge foram conferidos.
+- Períodos longos com muitos lançamentos fazem várias chamadas em sequência (uma a cada 200) antes de mostrar a tela, e todas as linhas ficam no DOM, sem paginação na tela. A impressão também leva a lista inteira: no QA, 12 meses com 1.212 lançamentos deram um PDF de 54 páginas.
+- Se uma recarga falhar depois que o relatório já carregou (pelo `version`, depois de criar, editar ou excluir um lançamento, ou no "Tentar novamente"), a tela mostra o alerta mas mantém os valores anteriores, e o "Imprimir / PDF" continua habilitado. Como o alerta é `print:hidden`, o PDF sai com os dados antigos e sem nenhum aviso. Um "Tentar novamente" que dê certo corrige. O mesmo acontece durante uma recarga pelo `version` ainda em andamento, até a resposta chegar, e com o Ctrl+P, que não passa pelo botão e imprime o que estiver na tela.
+- A impressão depende do navegador: margens, cabeçalho e rodapé do navegador (data, URL e número da página) e "Gráficos de plano de fundo" seguem o que estiver marcado na janela de impressão. Foram conferidos o PDF do Chromium e o WebKit com a mídia `print` emulada; Safari, Firefox e impressoras reais não foram testados.
 
 ## Dados da área logada
 

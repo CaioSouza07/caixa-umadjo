@@ -80,8 +80,8 @@ em `docs/adr/`, tudo no mesmo PR.
 - Lançamentos vêm da API (`features/transactions/api/transactionsApi.js`). O `TransactionsProvider` não guarda
   lista: expõe `create`, `update`, `remove` e um contador `version`; cada tela busca os próprios dados num hook
   (ex.: `useDashboardData`, `useStatementData`) e refaz a busca quando `version` muda. Sem biblioteca de cache
-  (ADR 0009). Período compartilhado (Extrato e Fechamento) no `PeriodProvider`; no Extrato, período, tipo e busca
-  também na URL, que manda (ADR 0010). Fiados (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
+  (ADR 0009). Período compartilhado (Extrato, Relatório e Fechamento) no `PeriodProvider`; no Extrato e no Relatório, o
+  período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Fiados (`features/cantina`) ainda são mock em memória (a API de cantina não existe; recarregar volta aos mocks, ADR 0006).
   Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
   `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
 - `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton`, `Pill`, `Breadcrumb` e `toast/`);
