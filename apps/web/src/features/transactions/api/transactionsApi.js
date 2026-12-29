@@ -1,4 +1,5 @@
 import { http } from '../../../lib/http.js'
+import { uploadFileName } from '../utils/receipt.js'
 
 function queryString(params = {}) {
   const search = new URLSearchParams()
@@ -35,6 +36,20 @@ export function updateTransaction(id, data) {
 
 export function deleteTransaction(id) {
   return http(transactionPath(id), { method: 'DELETE' })
+}
+
+export function uploadReceipt(id, file) {
+  const form = new FormData()
+  form.append('file', file, uploadFileName(file.name))
+  return http(`${transactionPath(id)}/receipt`, { method: 'PUT', body: form })
+}
+
+export function deleteReceipt(id) {
+  return http(`${transactionPath(id)}/receipt`, { method: 'DELETE' })
+}
+
+export function getReceiptContent(receiptId) {
+  return http(`/attachments/${encodeURIComponent(receiptId)}/content`, { responseType: 'blob' })
 }
 
 export function getSummary(from, to) {

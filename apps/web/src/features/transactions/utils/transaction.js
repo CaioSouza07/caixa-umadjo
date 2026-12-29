@@ -12,6 +12,15 @@ export function toTransactionData({ date, description, type, amountCents }) {
   return { date, description, type, amountCents }
 }
 
+export function sameTransactionData(a, b) {
+  return (
+    a.date === b.date &&
+    a.description === b.description &&
+    a.type === b.type &&
+    a.amountCents === b.amountCents
+  )
+}
+
 export function uniqueById(items) {
   const seen = new Set()
   return items.filter((item) => {

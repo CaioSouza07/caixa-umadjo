@@ -1,10 +1,12 @@
 import { Controller } from 'react-hook-form'
 import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
+import FileField from '../../../components/ui/FileField.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import SegmentedControl from '../../../components/ui/SegmentedControl.jsx'
 import TextField from '../../../components/ui/TextField.jsx'
 import { useTransactionForm } from '../hooks/useTransactionForm.js'
+import { RECEIPT_ACCEPT } from '../utils/receipt.js'
 
 const FORM_ID = 'transaction-form'
 
@@ -29,7 +31,8 @@ const TYPE_OPTIONS = [
   },
 ]
 
-function submitLabel(type, submitting, editing) {
+function submitLabel(type, { submitting, uploading, editing }) {
+  if (uploading) return 'Enviando comprovante…'
   if (submitting) return 'Salvando…'
   if (editing) return 'Salvar alterações'
   return type === 'OUT' ? 'Registrar saída' : 'Registrar entrada'
@@ -46,7 +49,9 @@ export default function TransactionFormModal({ transaction, onClose }) {
     formError,
     clearFormError,
     submitting,
+    uploading,
     onSubmit,
+    receiptField,
   } = useTransactionForm({ transaction, onSaved: onClose })
 
   return (
@@ -59,8 +64,14 @@ export default function TransactionFormModal({ transaction, onClose }) {
           <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
             Cancelar
           </Button>
-          <Button type="submit" form={FORM_ID} size="lg" loading={submitting}>
-            {submitLabel(type, submitting, editing)}
+          <Button
+            type="submit"
+            form={FORM_ID}
+            size="lg"
+            loading={submitting}
+            disabled={receiptField.preparing}
+          >
+            {submitLabel(type, { submitting, uploading, editing })}
           </Button>
         </div>
       }
@@ -108,6 +119,15 @@ export default function TransactionFormModal({ transaction, onClose }) {
           error={errors.date?.message}
           {...field('date')}
         />
+        <FileField
+          label="Comprovante"
+          accept={RECEIPT_ACCEPT}
+          preparingLabel="Preparando imagem…"
+          disabled={submitting}
+          {...receiptField}
+        >
+          Tirar foto ou <strong className="text-ink">escolher arquivo</strong> · PDF, JPG ou PNG
+        </FileField>
       </form>
     </Modal>
   )
