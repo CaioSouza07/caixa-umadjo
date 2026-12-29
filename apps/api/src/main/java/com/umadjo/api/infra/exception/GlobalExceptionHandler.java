@@ -16,10 +16,18 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import com.umadjo.api.infra.exception.dto.ErrorResponse;
 import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
+import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
+import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
+import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.StorageException;
+import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.UserAlreadyExistsException;
@@ -29,6 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    static final String ATTACHMENT_TOO_LARGE = "Arquivo muito grande: o máximo é 5 MB.";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
@@ -65,6 +75,49 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TransactionNotEditableException.class)
     public ResponseEntity<ErrorResponse> handleTransactionNotEditable(TransactionNotEditableException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidAttachmentException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAttachment(InvalidAttachmentException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                List.of(new FieldErrorResponse(InvalidAttachmentException.FIELD, ex.getMessage())));
+    }
+
+    @ExceptionHandler(AttachmentTooLargeException.class)
+    public ResponseEntity<ErrorResponse> handleAttachmentTooLarge(AttachmentTooLargeException ex) {
+        return build(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.CONTENT_TOO_LARGE, ATTACHMENT_TOO_LARGE);
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Requisição inválida");
+    }
+
+    @ExceptionHandler(AttachmentNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleAttachmentNotFound(AttachmentNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(AttachmentArchivedException.class)
+    public ResponseEntity<ErrorResponse> handleAttachmentArchived(AttachmentArchivedException ex) {
+        return build(HttpStatus.GONE, ex.getMessage());
+    }
+
+    @ExceptionHandler(StorageObjectNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleStorageObjectNotFound(StorageObjectNotFoundException ex) {
+        log.error("Comprovante sem arquivo no storage: chave {}", ex.getKey());
+        return build(HttpStatus.NOT_FOUND, "Arquivo do comprovante não encontrado.");
+    }
+
+    @ExceptionHandler(StorageException.class)
+    public ResponseEntity<ErrorResponse> handleStorage(StorageException ex) {
+        log.error("Falha no storage de anexos", ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

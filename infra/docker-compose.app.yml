@@ -12,6 +12,9 @@ services:
     environment:
       DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       SECURITY_CORS_ORIGINS: ${SECURITY_CORS_ORIGINS},http://localhost:3000
+      STORAGE_PATH: /data/uploads
+    volumes:
+      - uploads-data:/data/uploads
     ports:
       - "8080:8080"
     depends_on:
@@ -36,3 +39,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+volumes:
+  uploads-data:

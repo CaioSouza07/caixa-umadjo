@@ -26,13 +26,21 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.umadjo.api.domain.user.dto.CreateUserRequest;
 import com.umadjo.api.infra.authentication.controller.AuthController;
 import com.umadjo.api.infra.exception.dto.ErrorResponse;
 import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
+import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
+import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
+import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
+import com.umadjo.api.infra.exception.exceptions.StorageException;
+import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.UserAlreadyExistsException;
@@ -189,5 +197,71 @@ class GlobalExceptionHandlerTest {
         var response = handler.handleTypeMismatch(ex);
         assertError(response, HttpStatus.BAD_REQUEST, "Dados inválidos");
         assertThat(response.getBody().details()).containsExactly(new FieldErrorResponse("page", "Valor inválido."));
+    }
+
+    @Test
+    @DisplayName("arquivo ausente ou de tipo não permitido: 400 Dados inválidos com details em file")
+    void invalidAttachment() {
+        for (String message : List.of("Selecione um arquivo.", "Envie um arquivo PDF, JPG ou PNG.")) {
+            var ex = new InvalidAttachmentException(message);
+
+            assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleInvalidAttachment");
+            var response = handler.handleInvalidAttachment(ex);
+            assertError(response, HttpStatus.BAD_REQUEST, "Dados inválidos");
+            assertThat(response.getBody().details()).containsExactly(new FieldErrorResponse("file", message));
+        }
+    }
+
+    @Test
+    @DisplayName("arquivo maior que 5 MB, no service ou no limite do multipart: 413 com a mesma mensagem")
+    void attachmentTooLarge() {
+        var tooLarge = new AttachmentTooLargeException("Arquivo muito grande: o máximo é 5 MB.");
+        var maxUpload = new MaxUploadSizeExceededException(5L * 1024 * 1024);
+
+        assertThat(handlerChosenBySpringFor(tooLarge)).isEqualTo("handleAttachmentTooLarge");
+        assertThat(handlerChosenBySpringFor(maxUpload)).isEqualTo("handleMaxUploadSize");
+        assertError(handler.handleAttachmentTooLarge(tooLarge), HttpStatus.CONTENT_TOO_LARGE, "Arquivo muito grande: o máximo é 5 MB.");
+        assertError(handler.handleMaxUploadSize(maxUpload), HttpStatus.CONTENT_TOO_LARGE, "Arquivo muito grande: o máximo é 5 MB.");
+    }
+
+    @Test
+    @DisplayName("multipart malformado: 400 Requisição inválida, e não 500")
+    void malformedMultipart() {
+        var ex = new MultipartException("Failed to parse multipart servlet request");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleMultipart");
+        assertError(handler.handleMultipart(ex), HttpStatus.BAD_REQUEST, "Requisição inválida");
+    }
+
+    @Test
+    @DisplayName("comprovante inexistente: 404; arquivado: 410 com o nome do backup")
+    void attachmentNotFoundAndArchived() {
+        var notFound = new AttachmentNotFoundException("Comprovante não encontrado");
+        var archived = new AttachmentArchivedException("Comprovante arquivado no backup backup-2026-11.zip.");
+
+        assertThat(handlerChosenBySpringFor(notFound)).isEqualTo("handleAttachmentNotFound");
+        assertThat(handlerChosenBySpringFor(archived)).isEqualTo("handleAttachmentArchived");
+        assertError(handler.handleAttachmentNotFound(notFound), HttpStatus.NOT_FOUND, "Comprovante não encontrado");
+        assertError(handler.handleAttachmentArchived(archived), HttpStatus.GONE, "Comprovante arquivado no backup backup-2026-11.zip.");
+    }
+
+    @Test
+    @DisplayName("arquivo sumiu do storage: 404 com mensagem própria, sem expor a chave")
+    void storageObjectNotFound() {
+        var ex = new StorageObjectNotFoundException("2026/11/abc.pdf");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleStorageObjectNotFound");
+        var response = handler.handleStorageObjectNotFound(ex);
+        assertError(response, HttpStatus.NOT_FOUND, "Arquivo do comprovante não encontrado.");
+        assertThat(response.getBody().message()).doesNotContain("2026/11");
+    }
+
+    @Test
+    @DisplayName("falha do storage: 500 genérico, sem vazar a mensagem do provedor")
+    void storageFailure() {
+        var ex = new StorageException("Falha no storage S3 ao gravar o arquivo 2026/11/abc.pdf no bucket comprovantes");
+
+        assertThat(handlerChosenBySpringFor(ex)).isEqualTo("handleStorage");
+        assertError(handler.handleStorage(ex), HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor");
     }
 }

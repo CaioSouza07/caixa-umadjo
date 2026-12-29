@@ -24,7 +24,7 @@ bash scripts/up.sh
 | `down.sh` | Para API e front; o banco continua rodando |
 | `db-up.sh` | Sobe só o banco |
 | `db-down.sh` | Para tudo, **mantendo** os dados do banco |
-| `db-purge.sh` | Para tudo e **apaga** os dados do banco |
+| `db-purge.sh` | Para tudo e **apaga** os dados do banco e os comprovantes |
 | `logs.sh` | Mostra os logs em tempo real |
 | `status.sh` | Mostra o que está rodando e se está saudável |
 | `db-psql.sh` | Abre o terminal SQL (`psql`) dentro do banco |
@@ -54,7 +54,7 @@ Para o banco **sem apagar os dados**: eles ficam guardados num volume do Docker 
 A API e o front também param, se estiverem rodando, porque não funcionam sem o banco.
 
 ### `db-purge.sh`
-Para tudo e **apaga o volume do banco**: todas as tabelas e dados somem. No próximo `db-up.sh` / `up.sh` o Flyway recria as tabelas do zero.
+Para tudo e **apaga os volumes do projeto**: o do banco (todas as tabelas e dados somem) e o `uploads-data`, com os arquivos dos comprovantes. No próximo `db-up.sh` / `up.sh` o Flyway recria as tabelas do zero. Para apagar só os comprovantes, ver [Configuração](../docs/configuration.md#anexos-no-docker).
 Pede confirmação; para pular, use `-y`:
 
 ```bash

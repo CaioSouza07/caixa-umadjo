@@ -11,7 +11,7 @@ cd apps/web && npm run build
 
 ### API
 
-Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais `@WebMvcTest` para os controllers e as regras de acesso. Nenhum usa banco real. Por isso as consultas nativas do resumo (`sumBalance`, `sumBalanceBefore`, `sumByMonth`, `sumByDay`) e os filtros da lista (`TransactionSpecifications`, com o `LIKE` escapado e o `OR` por valor) aparecem só mockados nos testes: um erro de SQL ou de nome de propriedade nelas só aparece em execução, num teste manual contra o Postgres. O smoke test aplica as migrations, mas não chama esses endpoints. Testes que dependem de "hoje" usam um `Clock` fixo em `America/Sao_Paulo` (no `@WebMvcTest`, via `@TestBean`).
+Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São unitários, mais `@WebMvcTest` para os controllers e as regras de acesso. Nenhum usa banco real. Por isso as consultas nativas do resumo (`sumBalance`, `sumBalanceBefore`, `sumByMonth`, `sumByDay`) e os filtros da lista (`TransactionSpecifications`, com o `LIKE` escapado e o `OR` por valor) aparecem só mockados nos testes: um erro de SQL ou de nome de propriedade nelas só aparece em execução, num teste manual contra o Postgres. O smoke test aplica as migrations, mas não chama esses endpoints. Testes que dependem de "hoje" usam um `Clock` fixo em `America/Sao_Paulo` (no `@WebMvcTest`, via `@TestBean`). O storage S3 é testado com um `S3Client` mockado: nenhum teste fala com um provedor real, e o caminho S3 contra um bucket de verdade é um teste manual (ver [Configuração](configuration.md#armazenamento-de-anexos)). A ordem banco + storage (compensação e remoção depois do commit) é testada disparando à mão os callbacks de `TransactionSynchronization`; a migration `V4` e o `@EntityGraph` da lista só rodam contra o Postgres (smoke ou teste manual).
 
 | Área | Classe de teste | O que cobre |
 |---|---|---|
@@ -28,10 +28,18 @@ Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São 
 | Lançamentos | `SearchQueryTest` | `q` como valor em formato brasileiro (`86`, `86,4`, `1.234,56`) e o que não é valor |
 | Lançamentos | `TransactionSummaryCalculatorTest` | Saldo mês a mês, meses sem movimento, período e semanas (inclusive fevereiro bissexto) |
 | Lançamentos | `TransactionServiceTest` | Criação, `404`, `409` para `CANTINA`/`FIADO`, paginação e ordem, resumo |
-| Lançamentos | `TransactionControllerTest` | `201`, `400` com `details`, `404`, `409`, `204`, `401` sem token e parâmetros inválidos (`@WebMvcTest`) |
+| Lançamentos | `TransactionControllerTest` | `201`, `400` com `details`, `404`, `409`, `204`, `401` sem token e parâmetros inválidos; `PUT`/`DELETE /receipt` com `200`, `400` em `file`, `413`, `404` e `receipt` na lista (`@WebMvcTest`) |
+| Comprovantes | `TransactionServiceTest`, `TransactionReceiptFlowTest` | Envio em qualquer `origin`, substituição (o antigo só sai depois do commit), rollback que apaga o arquivo novo, remoção, `404` sem comprovante e exclusão do lançamento apagando o arquivo depois do commit |
+| Comprovantes | `AttachmentServiceTest` | Validação (vazio, tipo pelo conteúdo, 5 MB), chave `AAAA/MM/<uuid>.<ext>` no fuso de São Paulo, compensação quando o banco falha, remoção só depois do commit, falhas do storage só no log, download (`404`, `410`, arquivo sumido) e limpeza do nome |
+| Comprovantes | `AttachmentFileTypeTest` | PDF, JPEG e PNG pela assinatura; `.exe` renomeado, texto, GIF e assinatura cortada recusados |
+| Comprovantes | `AttachmentControllerTest` | Download com `Content-Type`, `Content-Length`, `Content-Disposition` inline/attachment em UTF-8 e stream fechado; `404`, `404` de arquivo sumido, `410`, `500` e `401` (`@WebMvcTest`) |
+| Storage | `LocalAttachmentStorageTest` | Com `@TempDir`: salvar, abrir, apagar, apagar o que não existe, abrir o que não existe, chave com `..` ou absoluta recusada, sem arquivo pela metade |
+| Storage | `S3AttachmentStorageTest` | Com `S3Client` mockado: `PutObject`/`GetObject`/`DeleteObject` com bucket, chave e `Content-Type`; `NoSuchKeyException` vira `StorageObjectNotFoundException`; erro do SDK vira `StorageException`; `HeadBucket` da subida |
+| Storage | `StorageConfigTest` | `type` ausente, vazio ou `local` cria o disco; `type=s3` sem variáveis falha listando as que faltam; endpoint inválido e `type` desconhecido |
+| Storage | `StorageIsolationTest` | Nenhuma classe fora de `infra/storage` importa o AWS SDK e nenhum código cita o Supabase |
 | Saldo de abertura | `CashSettingsServiceTest`, `CashSettingsControllerTest` | Leitura e atualização; `403` no `PUT` como `COMMON`, `401` e validação (`@WebMvcTest`) |
 | Relógio | `TimeConfigTest` | `Clock` no fuso `America/Sao_Paulo` |
-| Erros | `GlobalExceptionHandlerTest` | Status e mensagens de cada tipo de erro |
+| Erros | `GlobalExceptionHandlerTest` | Status e mensagens de cada tipo de erro, inclusive `413` do multipart, `410` e falhas do storage |
 | Validação | `MaxBytesValidatorTest` | Limite de bytes em UTF-8 |
 
 ### Web

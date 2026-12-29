@@ -3,6 +3,7 @@ package com.umadjo.api.domain.transaction.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,7 +28,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.mock.web.MockMultipartFile;
 
+import com.umadjo.api.domain.attachment.entity.Attachment;
+import com.umadjo.api.domain.attachment.service.AttachmentService;
 import com.umadjo.api.domain.settings.service.CashSettingsService;
 import com.umadjo.api.domain.transaction.dto.TransactionRequest;
 import com.umadjo.api.domain.transaction.dto.TransactionSummaryResponse.MonthSummary;
@@ -39,6 +43,8 @@ import com.umadjo.api.domain.transaction.mapper.TransactionMapper;
 import com.umadjo.api.domain.transaction.repository.DailyTotals;
 import com.umadjo.api.domain.transaction.repository.MonthlyTotals;
 import com.umadjo.api.domain.transaction.repository.TransactionRepository;
+import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
@@ -60,18 +66,20 @@ class TransactionServiceTest {
     private TransactionRepository repository;
     @Mock
     private CashSettingsService cashSettingsService;
+    @Mock
+    private AttachmentService attachmentService;
 
     private TransactionService service;
 
     @BeforeEach
     void setUp() {
-        service = new TransactionService(repository, new TransactionMapper(), cashSettingsService, CLOCK);
+        service = new TransactionService(repository, new TransactionMapper(), cashSettingsService, attachmentService, CLOCK);
     }
 
     private static Transaction existing(TransactionOrigin origin) {
         var created = Instant.parse("2026-11-01T10:00:00Z");
         return new Transaction(UUID.randomUUID(), LocalDate.of(2026, 11, 1), "Antiga", "antiga", TransactionType.IN, origin,
-                100L, created, created);
+                100L, created, created, null);
     }
 
     private void saveReturnsArgument() {
@@ -109,7 +117,7 @@ class TransactionServiceTest {
     @Test
     @DisplayName("create: datas truncadas em microssegundos, a precisão do TIMESTAMPTZ")
     void createTruncatesToMicros() {
-        service = new TransactionService(repository, new TransactionMapper(), cashSettingsService,
+        service = new TransactionService(repository, new TransactionMapper(), cashSettingsService, attachmentService,
                 Clock.fixed(Instant.parse("2026-11-20T15:00:00.123456789Z"), TimeConfig.ZONE));
         saveReturnsArgument();
 
@@ -197,6 +205,157 @@ class TransactionServiceTest {
         service.delete(transaction.getId());
 
         verify(repository).delete(transaction);
+        verifyNoInteractions(attachmentService);
+    }
+
+    private static Attachment receipt(String name) {
+        return new Attachment(UUID.randomUUID(), "2026/11/" + UUID.randomUUID() + ".pdf", name, "application/pdf", 1234L, null,
+                Instant.parse("2026-11-01T10:00:00Z"));
+    }
+
+    private static MockMultipartFile pdf() {
+        return new MockMultipartFile("file", "nota.pdf", "application/pdf", "%PDF-1.7".getBytes());
+    }
+
+    @Test
+    @DisplayName("delete de lançamento com comprovante: apaga o lançamento e depois o comprovante")
+    void deleteWithReceipt() {
+        Transaction transaction = existing(TransactionOrigin.MANUAL);
+        Attachment receipt = receipt("nota.pdf");
+        transaction.setReceipt(receipt);
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+
+        service.delete(transaction.getId());
+
+        var order = inOrder(repository, attachmentService);
+        order.verify(repository).delete(transaction);
+        order.verify(attachmentService).delete(receipt);
+    }
+
+    @Test
+    @DisplayName("delete de lançamento CANTINA com comprovante: 409 e o comprovante fica")
+    void deleteNotEditableKeepsReceipt() {
+        Transaction transaction = existing(TransactionOrigin.CANTINA);
+        transaction.setReceipt(receipt("nota.pdf"));
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+
+        assertThatThrownBy(() -> service.delete(transaction.getId())).isInstanceOf(TransactionNotEditableException.class);
+        verifyNoInteractions(attachmentService);
+    }
+
+    @Test
+    @DisplayName("attachReceipt: envia o arquivo, liga ao lançamento e devolve o receipt, sem mudar updatedAt")
+    void attachReceipt() {
+        Transaction transaction = existing(TransactionOrigin.MANUAL);
+        Instant updated = transaction.getUpdatedAt();
+        Attachment uploaded = receipt("nota.pdf");
+        MockMultipartFile file = pdf();
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+        when(attachmentService.upload(file)).thenReturn(uploaded);
+        saveReturnsArgument();
+
+        var response = service.attachReceipt(transaction.getId(), file);
+
+        assertThat(transaction.getReceipt()).isSameAs(uploaded);
+        assertThat(response.receipt().id()).isEqualTo(uploaded.getId());
+        assertThat(response.receipt().fileName()).isEqualTo("nota.pdf");
+        assertThat(response.receipt().contentType()).isEqualTo("application/pdf");
+        assertThat(response.receipt().sizeBytes()).isEqualTo(1234L);
+        assertThat(response.updatedAt()).isEqualTo(updated);
+        verify(attachmentService, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("attachReceipt substituindo: salva o novo e só então pede a remoção do antigo")
+    void replaceReceipt() {
+        Transaction transaction = existing(TransactionOrigin.MANUAL);
+        Attachment previous = receipt("antigo.pdf");
+        Attachment uploaded = receipt("novo.pdf");
+        transaction.setReceipt(previous);
+        MockMultipartFile file = pdf();
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+        when(attachmentService.upload(file)).thenReturn(uploaded);
+        saveReturnsArgument();
+
+        var response = service.attachReceipt(transaction.getId(), file);
+
+        var order = inOrder(attachmentService, repository);
+        order.verify(attachmentService).upload(file);
+        order.verify(repository).save(transaction);
+        order.verify(attachmentService).delete(previous);
+        assertThat(response.receipt().fileName()).isEqualTo("novo.pdf");
+    }
+
+    @Test
+    @DisplayName("attachReceipt vale para qualquer origin, inclusive CANTINA e FIADO")
+    void attachReceiptAnyOrigin() {
+        saveReturnsArgument();
+        for (TransactionOrigin origin : TransactionOrigin.values()) {
+            Transaction transaction = existing(origin);
+            MockMultipartFile file = pdf();
+            when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+            when(attachmentService.upload(file)).thenReturn(receipt("nota.pdf"));
+
+            assertThat(service.attachReceipt(transaction.getId(), file).receipt()).as(origin.name()).isNotNull();
+        }
+    }
+
+    @Test
+    @DisplayName("attachReceipt em lançamento inexistente: 404 sem enviar o arquivo")
+    void attachReceiptNotFound() {
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.attachReceipt(id, pdf())).isInstanceOf(TransactionNotFoundException.class);
+        verifyNoInteractions(attachmentService);
+    }
+
+    @Test
+    @DisplayName("attachReceipt com arquivo inválido: o comprovante anterior fica e nada é salvo")
+    void attachReceiptInvalidFile() {
+        Transaction transaction = existing(TransactionOrigin.MANUAL);
+        Attachment previous = receipt("antigo.pdf");
+        transaction.setReceipt(previous);
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+        when(attachmentService.upload(null)).thenThrow(new InvalidAttachmentException("Selecione um arquivo."));
+
+        assertThatThrownBy(() -> service.attachReceipt(transaction.getId(), null)).isInstanceOf(InvalidAttachmentException.class);
+
+        assertThat(transaction.getReceipt()).isSameAs(previous);
+        verify(repository, never()).save(any());
+        verify(attachmentService, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("removeReceipt: desliga o comprovante do lançamento e pede a remoção dele")
+    void removeReceipt() {
+        Transaction transaction = existing(TransactionOrigin.FIADO);
+        Attachment receipt = receipt("nota.pdf");
+        transaction.setReceipt(receipt);
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+
+        service.removeReceipt(transaction.getId());
+
+        assertThat(transaction.getReceipt()).isNull();
+        var order = inOrder(repository, attachmentService);
+        order.verify(repository).save(transaction);
+        order.verify(attachmentService).delete(receipt);
+    }
+
+    @Test
+    @DisplayName("removeReceipt sem comprovante: 404 'Comprovante não encontrado'; lançamento inexistente: 404 do lançamento")
+    void removeReceiptNotFound() {
+        Transaction transaction = existing(TransactionOrigin.MANUAL);
+        when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
+        UUID missing = UUID.randomUUID();
+        when(repository.findById(missing)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.removeReceipt(transaction.getId()))
+                .isInstanceOf(AttachmentNotFoundException.class)
+                .hasMessage("Comprovante não encontrado");
+        assertThatThrownBy(() -> service.removeReceipt(missing)).isInstanceOf(TransactionNotFoundException.class);
+        verify(repository, never()).save(any());
+        verifyNoInteractions(attachmentService);
     }
 
     @SuppressWarnings("unchecked")
