@@ -74,7 +74,10 @@ em `docs/adr/`, tudo no mesmo PR.
   também só rodam mockadas nos testes: mudou, testar à mão contra o Postgres (inclusive pedidos simultâneos)
 - Exceções customizadas ficam em `infra/exception/exceptions`, tratadas no `GlobalExceptionHandler`
   (formato de erro `{ message, details, code }`, ver `docs/api/errors.md`)
-- Validações customizadas (ex.: `@MaxBytes`) ficam em `infra/validation`
+- Validações customizadas (ex.: `@MaxBytes`, `@StrongPassword`) ficam em `infra/validation`. Senha nova (cadastro e troca) usa
+  `@StrongPassword`; login e senha atual só exigem preenchimento (ADR 0014)
+- Usuário logado: `/users/me` (`GET`/`PATCH`) e `PUT /users/me/password` (ver `docs/api/users.md`); o usuário vem sempre
+  do token (`@AuthenticationPrincipal`), nunca do corpo ou da URL
 - Comprovantes: `PUT`/`DELETE /transactions/{id}/receipt` e `GET /attachments/{id}/content` (ver `docs/api/attachments.md`).
   Todo acesso a arquivo passa por `AttachmentStorage` (`infra/storage`): `STORAGE_TYPE=local` (padrão, disco em
   `STORAGE_PATH`) ou `s3` (AWS SDK v2, qualquer provedor; nada de SDK do Supabase). Só `infra/storage` importa

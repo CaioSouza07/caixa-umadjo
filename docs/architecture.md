@@ -20,7 +20,7 @@ flowchart LR
     api -- "disco local ou protocolo S3" --> files[("Comprovantes")]
 ```
 
-Hoje a API implementa cadastro de usuários, login, controle de acesso por role, lançamentos (CRUD, lista com busca e resumo por período), comprovantes dos lançamentos (envio, troca, download e remoção, no disco ou num bucket S3; [API: comprovantes](api/attachments.md)), o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)) e a Cantina: cantinas, fiados por pessoa e receber ou perdoar, gerando os lançamentos `CANTINA` e `FIADO` ([API: cantinas](api/canteens.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard, Extrato (período, tipo e busca na URL), Relatório do período (com layout de impressão), seletor de período compartilhado, detalhe do lançamento (editar e excluir, com desfazer), modal de lançamento e comprovantes (anexar, trocar, remover, ver e baixar). Essas telas usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). A tela da Cantina (cantinas, fiados por pessoa, receber e perdoar, ajudas "?") e o card de fiados do dashboard usam a API da Cantina; não há mais dados mock no front ([ADR 0013](adr/0013-cantina-recarrega-pela-versao-dos-lancamentos.md)).
+Hoje a API implementa cadastro de usuários, login, controle de acesso por role, perfil e troca de senha do usuário logado ([API: usuário logado](api/users.md)), lançamentos (CRUD, lista com busca e resumo por período), comprovantes dos lançamentos (envio, troca, download e remoção, no disco ou num bucket S3; [API: comprovantes](api/attachments.md)), o saldo de abertura do caixa ([API: lançamentos](api/transactions.md)) e a Cantina: cantinas, fiados por pessoa e receber ou perdoar, gerando os lançamentos `CANTINA` e `FIADO` ([API: cantinas](api/canteens.md)). O front tem a tela de login, com sessão no navegador e rotas protegidas, e a área logada com dashboard, Extrato (período, tipo e busca na URL), Relatório do período (com layout de impressão), seletor de período compartilhado, detalhe do lançamento (editar e excluir, com desfazer), modal de lançamento e comprovantes (anexar, trocar, remover, ver e baixar). Essas telas usam a API de lançamentos ([ADR 0009](adr/0009-telas-buscam-os-proprios-dados-pela-versao.md)). A tela da Cantina (cantinas, fiados por pessoa, receber e perdoar, ajudas "?") e o card de fiados do dashboard usam a API da Cantina; não há mais dados mock no front ([ADR 0013](adr/0013-cantina-recarrega-pela-versao-dos-lancamentos.md)).
 
 ## API
 
@@ -56,11 +56,12 @@ domain/
     repository/   Spring Data JPA, filtros (TransactionSpecifications) e somas agregadas no banco
     service/      regras de negócio, período (MonthRange), busca (SearchQuery), montagem do resumo e criação dos lançamentos gerados pela Cantina (createGenerated)
   user/
-    dto/          records de entrada e saída (CreateUserRequest, LoginUserRequest, UserResponse)
+    controller/   UserController (/users/me e /users/me/password; o usuário vem do token)
+    dto/          records de entrada e saída (CreateUserRequest, LoginUserRequest, UpdateProfileRequest, ChangePasswordRequest, UserResponse)
     entity/       entidade JPA User e enum UserRole
-    mapper/       conversão DTO <-> entidade e normalização de e-mail
+    mapper/       conversão DTO <-> entidade, normalização de e-mail e do nome (UserNameNormalizer)
     repository/   Spring Data JPA
-    service/      regras de negócio (cadastro e login)
+    service/      regras de negócio (cadastro, login, perfil e troca de senha)
 infra/
   authentication/
     config/       SecurityConfig, SecurityFilter (JWT) e SecurityErrorHandler (401/403)
@@ -73,7 +74,7 @@ infra/
   storage/        AttachmentStorage (save, open, delete), LocalAttachmentStorage (disco), S3AttachmentStorage (qualquer provedor S3),
                   StorageProperties (storage.*) e StorageConfig (cria a implementação pelo storage.type)
   time/           TimeConfig: bean Clock em America/Sao_Paulo, usado também pelo Bean Validation
-  validation/     validações customizadas (MaxBytes)
+  validation/     validações customizadas (MaxBytes e StrongPassword, a regra de senha do cadastro e da troca)
 ```
 
 - `domain/<entidade>/` reúne tudo de uma entidade de negócio: `controller`, `dto`, `entity`, `mapper`, `repository`, `service`.

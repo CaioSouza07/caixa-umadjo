@@ -107,7 +107,7 @@ Cria o usuário admin direto no banco, com a senha passada como argumento:
 ```
 
 - Nome `admin`, e-mail `admin@email.com`, papel `ADMIN`.
-- A senha segue as mesmas regras da API: mínimo de 6 caracteres e máximo de 72 bytes.
+- O script confere só o mínimo de 6 caracteres e o máximo de 72 bytes. A regra de senha da API (pelo menos 8 caracteres, letras e números e no máximo 72 bytes, usada no cadastro e na troca de senha) vale só para a API: o script aceita senhas que a API recusaria. Para trocar a senha do admin pela regra nova, use `PUT /users/me/password` ([API: usuário logado](../docs/api/users.md)). O login aceita as duas.
 - A senha é salva com hash BCrypt gerado pelo próprio Postgres (extensão `pgcrypto`, removida no fim se não existia antes), no mesmo formato que a API usa no login.
 - Se o admin já existir, a senha é trocada e ele volta a ser `ADMIN` e ativo. Serve também para recuperar a senha.
 - Precisa do banco rodando e das tabelas criadas: a API tem que ter subido ao menos uma vez (o Flyway cria as tabelas). Depois de um `db-purge.sh`, suba a API de novo antes de rodar este script.

@@ -757,7 +757,7 @@ Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17), do #38
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Telas de Tabelas, Configurações e Minha conta (hoje são a `ComingSoonPage`).
+- Telas de Tabelas, Configurações e Minha conta (hoje são a `ComingSoonPage`). A API de Minha conta já existe ([API: usuário logado](api/users.md)).
 - Editar ou excluir uma cantina ou um fiado, desfazer um recebimento ou um perdão e renomear uma pessoa (a API também não tem).
 - Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
 - Trocar ou remover o comprovante de um lançamento da Cantina pela tela (só anexar, quando não há).

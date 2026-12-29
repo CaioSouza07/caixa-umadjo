@@ -15,13 +15,15 @@ Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São 
 
 | Área | Classe de teste | O que cobre |
 |---|---|---|
-| Usuário | `CreateUserRequestValidationTest` | Regras de validação do cadastro, incluindo o limite de 72 bytes da senha com acentos e emojis |
+| Usuário | `CreateUserRequestValidationTest` | Regras de validação do cadastro, incluindo a regra de senha (8 caracteres, letras e números) e o limite de 72 bytes com acentos e emojis |
 | Usuário | `UserTest`, `UserMapperTest` | Authorities por role, conversões e normalização de e-mail |
-| Usuário | `UserServiceTest` | Cadastro, e-mail duplicado (inclusive concorrente) e login |
+| Usuário | `UserServiceTest` | Cadastro, e-mail duplicado (inclusive concorrente), login, perfil (nome normalizado, usuário sumido ou inativo) e troca de senha (atual errada, atual com mais de 72 bytes sem chamar o BCrypt, nova igual à atual, hash novo gravado, inclusive com BCrypt de verdade) |
+| Usuário | `UpdateProfileRequestValidationTest`, `ChangePasswordRequestValidationTest` | Nome normalizado e limites de 2 e 40 caracteres; mensagens da troca de senha, senha atual sem regra de força e limites de 8 caracteres e 72 bytes |
+| Usuário | `UserControllerTest` | `/users/me` (`@WebMvcTest`): `200`, `204`, `400` com `details`, `401` sem token ou com usuário sumido, e-mail e role do corpo ignorados, nada de senha ou hash na resposta |
 | Autenticação | `TokenServiceTest` | Geração e validação do JWT |
 | Autenticação | `SecurityFilterTest` | Leitura do `Bearer`, token inválido, usuário inativo ou removido |
 | Autenticação | `SecurityErrorHandlerTest` | Respostas 401 e 403 do Spring Security |
-| Autenticação | `AuthControllerSecurityTest` | Regras de acesso das rotas (`@WebMvcTest`) |
+| Autenticação | `AuthControllerSecurityTest` | Regras de acesso das rotas (`@WebMvcTest`), regra de senha no cadastro e login aceitando senha antiga fora da regra |
 | Lançamentos | `TransactionRequestValidationTest` | Mensagens de cada campo, data futura com `ClockProvider` fixo, limite de 120 caracteres depois de normalizar, `CANTINA` recusado |
 | Lançamentos | `DescriptionNormalizerTest`, `TransactionMapperTest` | Normalização da descrição e chave de busca sem acento; conversões |
 | Lançamentos | `MonthRangeTest` | Validação de período: formato, mês ausente, ordem, mês atual no fuso de São Paulo, limite de 36 meses |
@@ -46,6 +48,7 @@ Os testes ficam em `apps/api/src/test`, no mesmo pacote da classe testada. São 
 | Relógio | `TimeConfigTest` | `Clock` no fuso `America/Sao_Paulo` |
 | Erros | `GlobalExceptionHandlerTest` | Status e mensagens de cada tipo de erro, inclusive `413` do multipart, `410` e falhas do storage |
 | Validação | `MaxBytesValidatorTest` | Limite de bytes em UTF-8 |
+| Validação | `StrongPasswordValidatorTest` | Regra de senha: 7 e 8 caracteres (emoji conta 1), letras e números (acentuadas contam), 72 e 73 bytes com caracteres de 1, 2 e 4 bytes, uma mensagem por vez e mensagens trocáveis |
 
 ### Web
 

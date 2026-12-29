@@ -8,7 +8,7 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 |---|---|---|
 | [0001](0001-monorepo-api-web.md) | Monorepo com API e front | Aceito |
 | [0002](0002-jwt-stateless-hs256.md) | Autenticação stateless com JWT HS256 | Aceito |
-| [0003](0003-senha-limitada-a-72-bytes.md) | Senha limitada a 72 bytes, não a 72 caracteres | Aceito |
+| [0003](0003-senha-limitada-a-72-bytes.md) | Senha limitada a 72 bytes, não a 72 caracteres | Aceito (mínimo de 6 e regras do script: substituído por ADR 0014) |
 | [0004](0004-compose-separado-banco-e-app.md) | Compose separado para banco e para as aplicações | Aceito |
 | [0005](0005-smoke-so-sobe-e-responde.md) | Smoke test da CI só verifica se sobe e responde | Aceito |
 | [0006](0006-dados-mock-no-front-ate-existir-a-api.md) | Dados mock no front até existir a API de lançamentos | Substituído por ADR 0009 (lançamentos) e ADR 0013 (fiados) |
@@ -19,6 +19,7 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0011](0011-anexos-via-protocolo-s3-com-local-para-dev.md) | Anexos via protocolo S3, com implementação local para dev | Aceito |
 | [0012](0012-compressao-de-imagem-no-navegador.md) | Compressão das fotos de comprovante no navegador, antes do upload | Aceito |
 | [0013](0013-cantina-recarrega-pela-versao-dos-lancamentos.md) | Cantina usa a API e recarrega pela mesma versão dos lançamentos | Aceito |
+| [0014](0014-regra-de-senha-unica-na-api.md) | Regra de senha única na API (`@StrongPassword`), sem exigir no login | Aceito |
 
 ## Criando um ADR
 

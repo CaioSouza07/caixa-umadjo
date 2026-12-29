@@ -33,10 +33,11 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `400` | `O período não pode passar do mês atual.` | `to` depois do mês atual (fuso de São Paulo) |
 | `400` | `O período pode ter no máximo 36 meses.` | Período com mais de 36 meses |
 | `400` | `Dados inválidos` | `PUT /transactions/{id}/receipt` sem o campo `file`, com arquivo vazio ou de tipo não permitido: `details` em `file` ([API: comprovantes](attachments.md)) |
+| `400` | `Dados inválidos` | `PUT /users/me/password` com a senha atual errada (`details` em `currentPassword`, `Senha atual incorreta.`; não é `401`, para o front não deslogar) ou com a nova igual à atual (`details` em `newPassword`) ([API: usuário logado](users.md)) |
 | `400` | `Requisição inválida` | Outros erros de cliente sem mensagem própria, inclusive corpo multipart malformado |
 | `401` | `E-mail ou senha inválidos` | Login com e-mail inexistente, senha errada ou usuário inativo |
 | `401` | `Token inválido, expirado ou ausente` | Rota protegida sem token válido |
-| `401` | `Autenticação necessária` | Outras falhas de autenticação |
+| `401` | `Autenticação necessária` | Outras falhas de autenticação, inclusive usuário do token apagado ou desativado no meio de uma requisição em `/users/me` |
 | `403` | `Você não tem permissão para realizar esta ação` | Autenticado, mas sem a role exigida |
 | `404` | `Lançamento não encontrado` | `GET`, `PUT` ou `DELETE` de `/transactions/{id}` inexistente, inclusive em `/transactions/{id}/receipt` |
 | `404` | `Comprovante não encontrado` | `GET /attachments/{id}/content` de anexo inexistente, ou `DELETE /transactions/{id}/receipt` de lançamento sem comprovante |
@@ -86,9 +87,13 @@ Aparecem em `details`, sempre com `message: "Dados inválidos"` e status `400`.
 | `GET /canteens` | `year` | `Ano inválido.` · `Valor inválido.` |
 | `GET /debtors` | `status` | `Valor inválido.` |
 | `/canteens/{id}`, `/debtors/{id}`, `/fiados/{id}` | `id` | `Valor inválido.` |
+| `POST /auth/register` | `password` | `Senha é obrigatória` · `A senha precisa ter pelo menos 8 caracteres.` · `A senha precisa ter letras e números.` · `Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)` |
+| `PATCH /users/me` | `name` | `O nome precisa ter pelo menos 2 letras.` · `O nome pode ter no máximo 40 caracteres.` |
+| `PUT /users/me/password` | `currentPassword` | `Informe a senha atual.` · `Senha atual incorreta.` |
+| `PUT /users/me/password` | `newPassword` | `A nova senha precisa ter pelo menos 8 caracteres.` · `A nova senha precisa ter letras e números.` · `Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)` · `A nova senha precisa ser diferente da atual.` |
 | `PUT /settings/cash` | `openingBalanceCents` | `Informe o saldo de abertura.` · `O saldo de abertura deve ficar entre -R$ 9.999.999,99 e R$ 9.999.999,99.` |
 
-As regras de cada campo estão em [API: lançamentos](transactions.md) e [API: cantinas](canteens.md); as do cadastro de usuário, em [API: autenticação](auth.md#post-authregister).
+As regras de cada campo estão em [API: lançamentos](transactions.md) e [API: cantinas](canteens.md); as do cadastro de usuário, em [API: autenticação](auth.md#post-authregister); as do perfil e da troca de senha, em [API: usuário logado](users.md). A regra da senha nova é a mesma no cadastro e na troca (`@StrongPassword`), e cada campo de senha volta com uma mensagem só.
 
 Os `401` e `403` barrados antes de chegar no controller são escritos pelo `SecurityErrorHandler`; os demais, pelo `GlobalExceptionHandler`. Os dois ficam em `infra/` (ver [Arquitetura](../architecture.md#api)).
 
@@ -101,6 +106,7 @@ Os `401` e `403` barrados antes de chegar no controller são escritos pelo `Secu
 ## Veja também
 
 - [API: autenticação](auth.md)
+- [API: usuário logado](users.md)
 - [API: lançamentos](transactions.md)
 - [API: comprovantes](attachments.md)
 - [API: cantinas](canteens.md)
