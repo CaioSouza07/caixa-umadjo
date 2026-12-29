@@ -541,7 +541,7 @@ A [API da Cantina](api/canteens.md) já existe, mas o front ainda não a usa (fi
 { id, person, cantinaName, cantinaDate, description, amountCents, status: 'OPEN' | 'PAID' | 'FORGIVEN' }
 ```
 
-Quando a API da Cantina existir, o `useFiados` passa a buscar por funções em `features/cantina/api`, seguindo o mesmo padrão dos lançamentos.
+Quando a tela da Cantina usar a API (#21), o `useFiados` passa a buscar por funções em `features/cantina/api`, seguindo o mesmo padrão dos lançamentos.
 
 ## Componentes de UI
 
