@@ -49,7 +49,7 @@ export default function ToastProvider({ children }) {
         onFocus={rememberReturnFocus}
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(108px+env(safe-area-inset-bottom))] z-25 flex justify-end desktop:inset-x-auto desktop:right-6 desktop:bottom-6"
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(108px+env(safe-area-inset-bottom))] z-25 flex justify-end print:hidden desktop:inset-x-auto desktop:right-6 desktop:bottom-6"
       >
         {toast && <Toast key={toast.id} toast={toast} onDismiss={dismiss} />}
       </div>

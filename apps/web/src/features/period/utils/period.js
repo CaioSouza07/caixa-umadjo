@@ -62,6 +62,24 @@ export function formatPeriod({ from, to }) {
   return from === to ? startLabel : `${startLabel} – ${formatMonthShort(end.year, end.month)}`
 }
 
+export function formatPeriodLong({ from, to }) {
+  const start = parseMonthKey(from)
+  const end = parseMonthKey(to)
+  const startLabel = formatMonthYearLong(start.year, start.month)
+  return from === to ? startLabel : `${startLabel} a ${formatMonthYearLong(end.year, end.month)}`
+}
+
+export function periodSearch({ from, to }) {
+  return `?${new URLSearchParams({ de: from, ate: to })}`
+}
+
+export function periodMonthKeys({ from, to }) {
+  const start = parseMonthKey(from)
+  return Array.from({ length: monthsInPeriod({ from, to }) }, (_, index) =>
+    keyOf(shiftMonth(start.year, start.month, index)),
+  )
+}
+
 export function validatePeriod({ from, to }, current = currentMonth()) {
   if (from > to) return ORDER_ERROR
   if (to > keyOf(current)) {
