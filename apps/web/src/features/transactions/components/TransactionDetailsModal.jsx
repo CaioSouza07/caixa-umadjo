@@ -68,6 +68,13 @@ function DetailsBody({ transaction, attach, cardRef, disabled }) {
   )
 }
 
+const RECEIPT_DELETE_WARNING = 'O comprovante também será excluído.'
+const CONFIRM_INSTRUCTION = 'Ative "Confirmar exclusão" para excluir o lançamento.'
+
+function confirmMessage(transaction) {
+  return transaction.receipt ? `${RECEIPT_DELETE_WARNING} ${CONFIRM_INSTRUCTION}` : CONFIRM_INSTRUCTION
+}
+
 function deleteLabel(confirming, deleting) {
   if (deleting) return 'Excluindo…'
   return confirming ? 'Confirmar exclusão' : 'Excluir'
@@ -118,18 +125,17 @@ function ManualDetailsModal({ transaction: initial, onClose }) {
         cardRef={cardRef}
         disabled={deleting}
       />
-      <div aria-live="polite" className="empty:hidden">
-        {confirming && !deleting && (
-          <>
-            {transaction.receipt && (
-              <p className="m-0 rounded-field bg-danger-soft px-3.5 py-3 text-[13px] font-semibold text-danger">
-                O comprovante também será excluído.
-              </p>
-            )}
-            <span className="sr-only">Ative "Confirmar exclusão" para excluir o lançamento.</span>
-          </>
-        )}
-      </div>
+      {confirming && !deleting && transaction.receipt && (
+        <p
+          aria-hidden="true"
+          className="m-0 rounded-field bg-danger-soft px-3.5 py-3 text-[13px] font-semibold text-danger"
+        >
+          {RECEIPT_DELETE_WARNING}
+        </p>
+      )}
+      <p aria-live="polite" className="sr-only">
+        {confirming && !deleting ? confirmMessage(transaction) : ''}
+      </p>
     </Modal>
   )
 }
