@@ -62,8 +62,8 @@ export default function TransactionsProvider({ children }) {
   )
 
   const value = useMemo(
-    () => ({ version, create, update, remove, attachReceipt, removeReceipt }),
-    [version, create, update, remove, attachReceipt, removeReceipt],
+    () => ({ version, refresh: bump, create, update, remove, attachReceipt, removeReceipt }),
+    [version, bump, create, update, remove, attachReceipt, removeReceipt],
   )
 
   return <TransactionsContext value={value}>{children}</TransactionsContext>

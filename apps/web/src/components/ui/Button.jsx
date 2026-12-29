@@ -5,6 +5,8 @@ const variants = {
     'bg-brand text-on-brand hover:opacity-85 disabled:bg-disabled disabled:text-ink-disabled disabled:opacity-100 aria-disabled:bg-disabled aria-disabled:text-ink-disabled aria-disabled:opacity-100',
   secondary:
     'bg-card text-ink border border-line hover:opacity-85 disabled:text-ink-disabled disabled:opacity-100 aria-disabled:text-ink-disabled aria-disabled:opacity-100',
+  success:
+    'bg-success text-on-brand hover:opacity-85 disabled:bg-disabled disabled:text-ink-disabled disabled:opacity-100 aria-disabled:opacity-100',
   danger:
     'bg-danger text-on-brand hover:opacity-85 disabled:bg-disabled disabled:text-ink-disabled disabled:opacity-100 aria-disabled:opacity-100',
   dangerOutline:

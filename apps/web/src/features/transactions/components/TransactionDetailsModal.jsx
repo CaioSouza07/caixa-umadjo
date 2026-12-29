@@ -5,6 +5,7 @@ import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import { formatDateBR, formatSignedBRL } from '../../../lib/format.js'
+import { transactionCanteenLink } from '../../cantina/utils/canteenRoutes.js'
 import { useReceiptAttach } from '../hooks/useReceiptAttach.js'
 import { useTransactionDelete } from '../hooks/useTransactionDelete.js'
 import { useTransactionFormModal } from '../hooks/useTransactionFormModal.js'
@@ -152,7 +153,7 @@ function CantinaDetailsModal({ transaction: initial, onClose }) {
         <div className="flex desktop:justify-end">
           <Button
             as={Link}
-            to="/cantina"
+            to={transactionCanteenLink(transaction)}
             size="lg"
             fullWidth
             onClick={onClose}

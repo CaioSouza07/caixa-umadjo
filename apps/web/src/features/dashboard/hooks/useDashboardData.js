@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { listOpenDebtors } from '../../cantina/api/canteensApi.js'
 import { getSummary, listTransactions } from '../../transactions/api/transactionsApi.js'
 import { useTransactions } from '../../transactions/hooks/useTransactions.js'
 import { toClosing, toDashboardSummary } from '../../transactions/utils/summary.js'
@@ -23,8 +24,9 @@ export function useDashboardData(month, closingPeriod) {
       getSummary(month, month),
       listTransactions({ size: RECENT_LIMIT }),
       sameAsMonth ? null : getSummary(from, to),
+      listOpenDebtors(),
     ])
-      .then(([summary, recent, periodSummary]) => {
+      .then(([summary, recent, periodSummary, debtors]) => {
         if (!active) return
         const dashboard = toDashboardSummary(summary)
         setState({
@@ -33,6 +35,7 @@ export function useDashboardData(month, closingPeriod) {
             closing: periodSummary ? toClosing(periodSummary) : dashboard.closing,
             closingKey: closingKey({ from, to }),
             recent: recent.items,
+            debtors,
           },
           loading: false,
           error: false,

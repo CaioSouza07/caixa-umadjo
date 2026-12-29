@@ -1,5 +1,7 @@
 import { ChartColumn, LayoutDashboard, Plus, ReceiptText, Store, Table2 } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation, useSearchParams } from 'react-router'
+import { useCanteenDialogs } from '../../features/cantina/hooks/useCanteenDialogs.js'
+import { NEW_ACTION_LABELS, newActionFor } from '../../features/cantina/utils/canteenRoutes.js'
 import { usePeriod } from '../../features/period/hooks/usePeriod.js'
 import { REPORT_PATH, reportLink } from '../../features/report/utils/report.js'
 import { useTransactionFormModal } from '../../features/transactions/hooks/useTransactionFormModal.js'
@@ -37,7 +39,18 @@ function NavItem({ to, link, label, Icon, hideOnMobile }) {
 
 export default function MainNav() {
   const { openNewTransaction } = useTransactionFormModal()
+  const { openNewCanteen, openAddFiado, currentCanteen } = useCanteenDialogs()
   const { period } = usePeriod()
+  const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
+  const newAction = newActionFor(pathname, searchParams, currentCanteen)
+  const newLabel = NEW_ACTION_LABELS[newAction]
+
+  const openNew = () => {
+    if (newAction === 'canteen') openNewCanteen()
+    else if (newAction === 'fiado') openAddFiado(currentCanteen)
+    else openNewTransaction()
+  }
 
   return (
     <nav
@@ -49,9 +62,9 @@ export default function MainNav() {
       ))}
       <button
         type="button"
-        onClick={openNewTransaction}
-        aria-label="Novo lançamento"
-        title="Novo lançamento"
+        onClick={openNew}
+        aria-label={newLabel}
+        title={newLabel}
         className="flex shrink-0 flex-col items-center justify-center gap-0.5 transition hover:opacity-85 active:scale-[0.98] max-desktop:-mt-[30px] max-desktop:self-start max-desktop:size-15 max-desktop:rounded-full max-desktop:bg-brand max-desktop:text-on-brand max-desktop:shadow-fab desktop:h-13 desktop:w-15 desktop:rounded-2xl desktop:bg-chip desktop:text-ink"
       >
         <Plus size={22} aria-hidden="true" />

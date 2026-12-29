@@ -86,15 +86,18 @@ em `docs/adr/`, tudo no mesmo PR.
   (dentro do `ProtectedRoute`)
 - `src/layouts/AppLayout.jsx` → layout da área logada (header, menu do usuário, navegação lateral no desktop e
   inferior abaixo de 900px) e providers da área logada (toast, lançamentos, período, modal de lançamento e detalhe)
-- `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `mocks`, `pages`, `schemas`, `utils`
+- `src/features/<feature>/` → `api`, `components`, `context`, `hooks`, `pages`, `schemas`, `utils` (sem mocks: tudo vem da API)
 - Lançamentos vêm da API (`features/transactions/api/transactionsApi.js`). O `TransactionsProvider` não guarda
-  lista: expõe `create`, `update`, `remove`, `attachReceipt`, `removeReceipt` e um contador `version`; cada tela busca os próprios dados num hook
+  lista: expõe `create`, `update`, `remove`, `attachReceipt`, `removeReceipt`, `refresh` e um contador `version`; cada tela busca os próprios dados num hook
   (ex.: `useDashboardData`, `useStatementData`) e refaz a busca quando `version` muda. Sem biblioteca de cache
   (ADR 0009). Período compartilhado (Extrato, Relatório e Fechamento) no `PeriodProvider`; no Extrato e no Relatório, o
-  período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Fiados (`features/cantina`) ainda são mock em memória (a API da Cantina já existe, mas a tela só vem na #21; recarregar volta aos mocks, ADR 0006).
+  período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Cantina (`features/cantina`: `/cantina`, `?aba=fiados` e `/cantina/:id`) pela API: as ações passam por
+  `useCanteenActions`, que sobe o mesmo `version` (`refresh`), e as janelas Nova cantina/Adicionar fiado ficam no `CanteenDialogsProvider`,
+  também abertas pelo botão "Novo" contextual da navegação (ADR 0013). Dinheiro e ações sem volta: guarda contra envio repetido e
+  confirmação em dois cliques (`useConfirmAction`).
   Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
   `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
-- `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton`, `Pill`, `Breadcrumb` e `toast/`);
+- `src/components/ui` → componentes reutilizáveis sem regra de negócio (inclui `Modal`, `Skeleton`, `Pill`, `Breadcrumb`, `Tag`, `InfoButton` e `toast/`);
   `src/lib/` → `http.js`, `storage.js`, `format.js`, `date.js` e `image.js` (compressão da foto antes do upload, ADR 0012)
 - Sessão (token + usuário) no `localStorage`; API em `VITE_API_URL` (fallback `http://localhost:8080`),
   lido de `apps/web/.env*`, não do `.env` da raiz. Tokens visuais no `@theme` de `src/styles/index.css`

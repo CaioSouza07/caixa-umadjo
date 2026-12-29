@@ -53,6 +53,11 @@ export function formatDateBR(isoDate) {
   return `${day}/${month}/${year}`
 }
 
+export function formatDayMonthBR(isoDate) {
+  const [, month, day] = isoDate.split('-')
+  return `${day}/${month}`
+}
+
 export function initials(name) {
   const parts = String(name ?? '')
     .trim()
