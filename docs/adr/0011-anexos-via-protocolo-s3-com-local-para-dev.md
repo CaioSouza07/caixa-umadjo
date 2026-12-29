@@ -2,7 +2,7 @@
 
 - Status: Aceito
 - Data: 2026-12-29
-- PR: #PR_NUMBER
+- PR: #36
 
 ## Contexto
 
