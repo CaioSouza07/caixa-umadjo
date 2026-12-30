@@ -83,6 +83,11 @@ em `docs/adr/`, tudo no mesmo PR.
   `STORAGE_PATH`) ou `s3` (AWS SDK v2, qualquer provedor; nada de SDK do Supabase). Só `infra/storage` importa
   `software.amazon.awssdk`; o banco guarda só a chave relativa; arquivo removido/substituído só sai do storage depois
   do commit (ADR 0011). Variáveis de storage são opcionais e ficam comentadas no `.env.example`
+- Limpeza de anexos (só `ADMIN`): `/admin/attachments` (`usage`, `cleanup-preview`, `backups`, `cleanups`). O ZIP vai direto na resposta,
+  montado num temporário apagado no `finally`, nunca no storage; ZIP, CSV e PDF (OpenPDF) em classes puras de `domain/attachment/backup`;
+  a limpeza só arquiva os itens do backup (`attachment_backup_items`, sem FK para `attachments`) e apaga do storage depois do commit
+  (ADR 0015). Cota no upload por `STORAGE_QUOTA_BYTES` (fora do `.env.example`). `spring.jpa.open-in-view` desligado: relação `LAZY`
+  só dentro do service. As consultas nativas e as travas da limpeza só rodam mockadas nos testes: mudou, testar à mão contra o Postgres
 
 ## Arquitetura do front
 - `src/app/` → App e rotas (`router.jsx`); rota que exige login entra como filha do `AppLayout`

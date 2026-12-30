@@ -20,6 +20,7 @@ Cada ADR registra uma decisão técnica relevante: o contexto, o que foi decidid
 | [0012](0012-compressao-de-imagem-no-navegador.md) | Compressão das fotos de comprovante no navegador, antes do upload | Aceito |
 | [0013](0013-cantina-recarrega-pela-versao-dos-lancamentos.md) | Cantina usa a API e recarrega pela mesma versão dos lançamentos | Aceito |
 | [0014](0014-regra-de-senha-unica-na-api.md) | Regra de senha única na API (`@StrongPassword`), sem exigir no login | Aceito |
+| [0015](0015-backup-zip-direto-para-o-usuario-com-openpdf.md) | Backup ZIP direto para o usuário (não fica no servidor), com relatório em PDF pelo OpenPDF | Aceito |
 
 ## Criando um ADR
 

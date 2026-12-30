@@ -34,17 +34,19 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `400` | `O período pode ter no máximo 36 meses.` | Período com mais de 36 meses |
 | `400` | `Dados inválidos` | `PUT /transactions/{id}/receipt` sem o campo `file`, com arquivo vazio ou de tipo não permitido: `details` em `file` ([API: comprovantes](attachments.md)) |
 | `400` | `Dados inválidos` | `PUT /users/me/password` com a senha atual errada (`details` em `currentPassword`, `Senha atual incorreta.`; não é `401`, para o front não deslogar) ou com a nova igual à atual (`details` em `newPassword`) ([API: usuário logado](users.md)) |
+| `400` | `Dados inválidos` | Limpeza de anexos: `until` ausente, fora do formato ou não anterior ao mês atual em `GET /admin/attachments/cleanup-preview` e `POST /admin/attachments/backups`, nada a guardar até `until` no `POST /admin/attachments/backups` (`details` em `until`, `Não há anexos até esse mês.`), e confirmação errada ou sem `backupId` no `POST /admin/attachments/cleanups` ([API: comprovantes](attachments.md#limpeza-de-anexos-antigos-admin)) |
 | `400` | `Requisição inválida` | Outros erros de cliente sem mensagem própria, inclusive corpo multipart malformado |
 | `401` | `E-mail ou senha inválidos` | Login com e-mail inexistente, senha errada ou usuário inativo |
 | `401` | `Token inválido, expirado ou ausente` | Rota protegida sem token válido |
 | `401` | `Autenticação necessária` | Outras falhas de autenticação, inclusive usuário do token apagado ou desativado no meio de uma requisição em `/users/me` |
-| `403` | `Você não tem permissão para realizar esta ação` | Autenticado, mas sem a role exigida |
+| `403` | `Você não tem permissão para realizar esta ação` | Autenticado, mas sem a role exigida (ex.: `COMMON` em `/admin/attachments/**` ou no `PUT /settings/cash`) |
 | `404` | `Lançamento não encontrado` | `GET`, `PUT` ou `DELETE` de `/transactions/{id}` inexistente, inclusive em `/transactions/{id}/receipt` |
 | `404` | `Comprovante não encontrado` | `GET /attachments/{id}/content` de anexo inexistente, ou `DELETE /transactions/{id}/receipt` de lançamento sem comprovante |
 | `404` | `Arquivo do comprovante não encontrado.` | O anexo existe no banco, mas o arquivo sumiu do storage. O log da API registra a chave |
 | `404` | `Cantina não encontrada` | `GET /canteens/{id}` ou `POST /canteens/{id}/fiados` de cantina inexistente |
 | `404` | `Pessoa não encontrada` | `GET /debtors/{id}`, `POST /debtors/{id}/receive-all` ou `POST /debtors/{id}/forgive-all` de pessoa inexistente |
 | `404` | `Fiado não encontrado` | `POST /fiados/{id}/receive` ou `POST /fiados/{id}/forgive` de fiado inexistente |
+| `404` | `Backup não encontrado` | `POST /admin/attachments/cleanups` com `backupId` inexistente |
 | `404` | `Recurso não encontrado` | Rota inexistente, com usuário autenticado (sem token, rotas desconhecidas respondem `401`) |
 | `405` | `Método HTTP não suportado para este recurso` | Ex.: `GET /auth/login` |
 | `406` | `Formato de resposta não suportado` | `Accept` incompatível |
@@ -52,10 +54,13 @@ Toda resposta de erro da API segue o mesmo formato, venha ela de um controller o
 | `409` | `Este lançamento foi gerado pela Cantina. Altere pela tela Cantina.` | `PUT` ou `DELETE` de lançamento com `origin` `CANTINA` ou `FIADO` (o comprovante pode ser enviado e removido em qualquer `origin`) |
 | `409` | `Este fiado já foi resolvido.` | Receber ou perdoar um fiado já recebido ou perdoado, inclusive quando outro pedido simultâneo resolveu primeiro ([API: cantinas](canteens.md#pedidos-simultâneos)) |
 | `409` | `Nenhum fiado em aberto para esta pessoa.` | Receber tudo ou perdoar tudo de uma pessoa sem fiado aberto |
-| `410` | `Comprovante arquivado no backup <arquivo>.` | Download de comprovante cujo arquivo foi arquivado num backup (#24) |
+| `409` | `Armazenamento cheio. Peça a um administrador para limpar anexos antigos.` | `PUT /transactions/{id}/receipt` que deixaria o uso acima de `STORAGE_QUOTA_BYTES` ([Cota](attachments.md#cota)) |
+| `409` | `Backup expirado ou já usado. Gere outro.` | `POST /admin/attachments/cleanups` com backup `USED`, `DISCARDED` ou com 24 h ou mais, inclusive o pedido que perde para outra limpeza simultânea do mesmo backup |
+| `410` | `Comprovante arquivado no backup <arquivo>.` | Download de comprovante cujo arquivo foi arquivado pela limpeza de anexos |
 | `413` | `Arquivo muito grande: o máximo é 5 MB.` | Comprovante maior que 5 MB (limite do multipart ou conferência no service). Também sai para um nome de arquivo muito longo, mesmo com o arquivo pequeno ([limitações conhecidas](attachments.md#limitações-conhecidas)) |
 | `415` | `Content-Type não suportado` | Corpo sem `Content-Type: application/json` |
 | `500` | `Erro interno no servidor` | Falha do storage de anexos (rede, credencial, provedor fora do ar); a causa e a chave vão para o log da API |
+| `500` | `Não foi possível gerar o backup…` | `POST /admin/attachments/backups` que falhou: arquivo de um comprovante sumido do storage ou diferente do registrado, conferência do ZIP que falhou ou erro de disco/storage. Quatro mensagens, todas começando assim ([API: comprovantes](attachments.md#post-adminattachmentsbackups)); nenhum backup é registrado |
 | `500` | `Erro interno no servidor` | Erro não tratado; o stack trace vai para o log da API. Algumas entradas malformadas ainda caem aqui em vez de `400` ([limitações conhecidas](transactions.md#limitações-conhecidas) e [da Cantina](canteens.md#limitações-conhecidas)), assim como pedidos simultâneos no mesmo comprovante ([limitações conhecidas](attachments.md#limitações-conhecidas)) |
 
 Os erros de período vêm com `details` vazio.
@@ -91,6 +96,9 @@ Aparecem em `details`, sempre com `message: "Dados inválidos"` e status `400`.
 | `PATCH /users/me` | `name` | `O nome precisa ter pelo menos 2 letras.` · `O nome pode ter no máximo 40 caracteres.` |
 | `PUT /users/me/password` | `currentPassword` | `Informe a senha atual.` · `Senha atual incorreta.` |
 | `PUT /users/me/password` | `newPassword` | `A nova senha precisa ter pelo menos 8 caracteres.` · `A nova senha precisa ter letras e números.` · `Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)` · `A nova senha precisa ser diferente da atual.` |
+| `GET /admin/attachments/cleanup-preview`, `POST /admin/attachments/backups` | `until` | `Informe o mês no formato AAAA-MM.` · `Escolha até o mês passado. Os comprovantes do mês atual não podem ser limpos.` · `Não há anexos até esse mês.` (só no `POST`) |
+| `POST /admin/attachments/cleanups` | `confirmation` | `Digite LIMPAR ANEXOS para confirmar.` |
+| `POST /admin/attachments/cleanups` | `backupId` | `Informe o backup.` |
 | `PUT /settings/cash` | `openingBalanceCents` | `Informe o saldo de abertura.` · `O saldo de abertura deve ficar entre -R$ 9.999.999,99 e R$ 9.999.999,99.` |
 
 As regras de cada campo estão em [API: lançamentos](transactions.md) e [API: cantinas](canteens.md); as do cadastro de usuário, em [API: autenticação](auth.md#post-authregister); as do perfil e da troca de senha, em [API: usuário logado](users.md). A regra da senha nova é a mesma no cadastro e na troca (`@StrongPassword`), e cada campo de senha volta com uma mensagem só.

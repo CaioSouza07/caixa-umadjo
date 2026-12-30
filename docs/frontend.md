@@ -337,7 +337,7 @@ A seção "Comprovante" do [detalhe do lançamento](#detalhe-do-lançamento) (`T
 
 | Estado | Mostra |
 |---|---|
-| Com comprovante | Cartão com miniatura (imagem: `GET /attachments/{id}/content` com `responseType: 'blob'` → `URL.createObjectURL`; PDF: ícone de documento, sem baixar nada ao abrir), nome do arquivo e "Toque para ver em tela cheia". O cartão inteiro é um botão que abre o arquivo numa aba nova; ao lado, "Baixar" salva com o nome original (`<a download>` sobre o object URL; o `Content-Disposition` não é legível pelo front em outra origem). Enquanto a miniatura carrega, um `Skeleton` no lugar dela; se o download falhar, a mensagem da API aparece abaixo do cartão, e tocar de novo tenta outra vez |
+| Com comprovante | Cartão com miniatura (imagem: `GET /attachments/{id}/content` com `responseType: 'blob'` → `URL.createObjectURL`; PDF: ícone de documento, sem baixar nada ao abrir), nome do arquivo e "Toque para ver em tela cheia". O cartão inteiro é um botão que abre o arquivo numa aba nova; ao lado, "Baixar" salva com o nome original (`<a download>` sobre o object URL, com o `fileName` do `receipt`; desde a #24 o CORS expõe o `Content-Disposition`, mas o front não precisa dele). Enquanto a miniatura carrega, um `Skeleton` no lugar dela; se o download falhar, a mensagem da API aparece abaixo do cartão, e tocar de novo tenta outra vez |
 | Arquivado (`receipt.archivedIn`) | Ícone de arquivo, nome e "Arquivado no backup **&lt;arquivo&gt;**.", sem miniatura nem download |
 | Sem comprovante | "Sem comprovante anexado." e o botão "Anexar comprovante" |
 
