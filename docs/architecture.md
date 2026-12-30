@@ -74,7 +74,7 @@ infra/
   storage/        AttachmentStorage (save, open, delete), LocalAttachmentStorage (disco), S3AttachmentStorage (qualquer provedor S3),
                   StorageProperties (storage.*) e StorageConfig (cria a implementação pelo storage.type)
   time/           TimeConfig: bean Clock em America/Sao_Paulo, usado também pelo Bean Validation
-  validation/     validações customizadas (MaxBytes e StrongPassword, a regra de senha do cadastro e da troca)
+  validation/     validações customizadas (StrongPassword, a regra de senha do cadastro e da troca; MaxBytes, hoje sem campo que a use)
 ```
 
 - `domain/<entidade>/` reúne tudo de uma entidade de negócio: `controller`, `dto`, `entity`, `mapper`, `repository`, `service`.

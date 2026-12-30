@@ -52,6 +52,8 @@ O nome é salvo com `trim` e espaços internos colapsados (`"  Tesouraria   UMAD
 
 Só o nome muda. `email`, `role`, `id` ou `password` enviados no corpo são ignorados.
 
+Os limites valem só para esta troca. O cadastro (`POST /auth/register`) aceita nomes de até 150 caracteres e salva o nome como veio, sem normalizar os espaços ([API: autenticação](auth.md#post-authregister)). O `GET` devolve o nome gravado como está, então um nome antigo com mais de 40 caracteres continua aparecendo, mas só pode ser salvo de novo pelo `PATCH` se for encurtado.
+
 ## `PUT /users/me/password`
 
 Troca a senha do usuário do token.
@@ -65,7 +67,7 @@ Troca a senha do usuário do token.
 
 | Regra | Campo | Mensagem (`400`) |
 |---|---|---|
-| Senha atual obrigatória | `currentPassword` | `Informe a senha atual.` |
+| Senha atual obrigatória (vazia ou só com espaços também falha) | `currentPassword` | `Informe a senha atual.` |
 | Senha atual errada | `currentPassword` | `Senha atual incorreta.` |
 | Nova com pelo menos 8 caracteres | `newPassword` | `A nova senha precisa ter pelo menos 8 caracteres.` |
 | Nova com letras e números | `newPassword` | `A nova senha precisa ter letras e números.` |
@@ -74,8 +76,9 @@ Troca a senha do usuário do token.
 
 As regras da senha nova são as mesmas do cadastro (`@StrongPassword`, [ADR 0014](../adr/0014-regra-de-senha-unica-na-api.md)):
 
-- Os 8 caracteres contam caracteres de verdade (um emoji é 1), e os 72 bytes contam bytes em UTF-8 ([ADR 0003](../adr/0003-senha-limitada-a-72-bytes.md)).
-- Letras acentuadas contam como letras (`çãéíõú12` é aceita).
+- Os 8 caracteres contam code points, não unidades UTF-16: um emoji simples conta 1 (emojis compostos, como bandeiras ou com tom de pele, contam mais de 1). Os 72 bytes contam bytes em UTF-8 ([ADR 0003](../adr/0003-senha-limitada-a-72-bytes.md)).
+- Letras acentuadas contam como letras (`çãéíõú12` é aceita). Emoji não é letra: uma senha só com emojis e um número é recusada com `A nova senha precisa ter letras e números.`, mesmo com 8 caracteres ou mais; com uma letra a mais, passa.
+- Nenhuma senha é aparada: espaços nas pontas e no meio fazem parte dela, na troca, no cadastro e no login.
 - Cada campo volta com uma mensagem só, na ordem da tabela: uma senha curta mostra só a mensagem de tamanho, mesmo sem números.
 - `newPassword` ausente responde com a mensagem de tamanho mínimo.
 
@@ -111,6 +114,9 @@ curl -i -X PUT http://localhost:8080/users/me/password \
 - **O token continua válido depois da troca de senha.** O JWT é stateless e o subject é o e-mail ([ADR 0002](../adr/0002-jwt-stateless-hs256.md)): trocar a senha não invalida os tokens já emitidos, nem o da sessão atual nem os de outros aparelhos, que valem até expirar (15 dias). Para cortar o acesso antes disso, desative o usuário (coluna `active`) ou troque o `SECURITY_TOKEN_JWT_API`, o que derruba todos.
 - **Emoji no nome conta como 2 caracteres.** Os limites do nome contam unidades UTF-16 (o padrão do `@Size`), então um emoji ocupa 2 dos 40 caracteres e um nome com um emoji só passa no mínimo de 2.
 - **Caractere nulo (`U+0000`) no nome responde `500`.** O PostgreSQL não aceita esse caractere em texto, e a API não o recusa antes, como na descrição dos lançamentos ([API: lançamentos](transactions.md#limitações-conhecidas)).
+- **Trocas simultâneas: vale a última.** A troca não trava o usuário. Vários `PUT /users/me/password` ao mesmo tempo com a mesma senha atual passam todos (`204`), e fica gravada a senha nova do último a gravar; as outras senhas novas não funcionam no login.
+- **Sem limite de tentativas.** A troca não limita quantas vezes a senha atual pode ser tentada: quem tem um token válido pode tentar adivinhá-la. O login também não tem limite. Fica para a issue #45.
+- **`name` que não é texto é convertido.** O Jackson converte valores simples para texto: `{"name": 12}` é aceito e salvo como `"12"`. O front deve mandar sempre uma string.
 - **Usuário apagado no meio da requisição.** Se o usuário for apagado ou desativado entre o filtro de autenticação e a gravação, a resposta é `401 Autenticação necessária`, em vez de `401 Token inválido, expirado ou ausente`.
 
 ## Veja também

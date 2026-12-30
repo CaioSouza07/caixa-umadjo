@@ -44,7 +44,7 @@ Resposta `200`:
 }
 ```
 
-E-mail inexistente, senha errada ou usuário inativo retornam `401` com a mesma mensagem, `E-mail ou senha inválidos`, para não revelar qual dos casos aconteceu.
+E-mail inexistente, senha errada ou usuário inativo retornam `401` com a mesma mensagem, `E-mail ou senha inválidos`, para não revelar qual dos casos aconteceu. O login não limita tentativas erradas (issue #45).
 
 ## `POST /auth/register`
 
@@ -73,11 +73,11 @@ A regra da senha é a mesma da troca de senha ([API: usuário logado](users.md#p
 | Regra | Mensagem (`400`) |
 |---|---|
 | Obrigatória | `Senha é obrigatória` |
-| Pelo menos 8 caracteres (um emoji conta como 1) | `A senha precisa ter pelo menos 8 caracteres.` |
-| Pelo menos uma letra e um número (letras acentuadas contam) | `A senha precisa ter letras e números.` |
+| Pelo menos 8 caracteres, contados em code points (um emoji simples conta como 1) | `A senha precisa ter pelo menos 8 caracteres.` |
+| Pelo menos uma letra e um número (letras acentuadas contam; emoji não é letra) | `A senha precisa ter letras e números.` |
 | No máximo 72 bytes em UTF-8 | `Senha muito longa: máximo de 72 bytes (letras sem acento ocupam 1 byte; letras acentuadas e emojis, de 2 a 4)` |
 
-O limite máximo é em bytes, não em caracteres: letras sem acento ocupam 1 byte, letras acentuadas e emojis de 2 a 4. Senha vazia (`""`) volta com as duas primeiras mensagens.
+O limite máximo é em bytes, não em caracteres: letras sem acento ocupam 1 byte, letras acentuadas e emojis de 2 a 4. Senha vazia (`""`) volta com as duas primeiras mensagens; só com espaços, volta com `Senha é obrigatória` e a da primeira regra de força que falhar. A senha não é aparada: espaços nas pontas fazem parte dela. O nome é salvo como veio, sem `trim`; a troca pelo perfil tem limites próprios ([API: usuário logado](users.md#patch-usersme)).
 
 O e-mail é salvo normalizado e a senha é salva com hash BCrypt. A resposta `201` traz o usuário criado, no mesmo formato do campo `user` do login.
 
