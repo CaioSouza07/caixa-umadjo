@@ -1,6 +1,6 @@
 # Front
 
-O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão. O #38 (issue #19) trouxe os comprovantes: anexar (com compressão das fotos) ao criar ou editar, ver e baixar no detalhe e o clipe nas listas (ver [Comprovantes](#comprovantes)). O #42 (issue #21) trouxe a Cantina (`/cantina` e `/cantina/:id`): cantinas, fiados, receber e perdoar, as ajudas "?" e o card de fiados do dashboard pela API, sem nenhum mock no front (ver [Cantina](#cantina-cantina)).
+O front (`apps/web`) é uma aplicação React 19 + Vite em JavaScript (JSX). Hoje ele tem a tela de login, integrada com `POST /auth/login` (#5), e a área logada com layout próprio, dashboard e modal "Novo lançamento" (#12). Desde o #30, os lançamentos do dashboard e do modal vêm da API (`/transactions`). O #32 (issue #16) trouxe o Extrato (`/extrato`), o seletor de período compartilhado e o detalhe do lançamento, com edição e exclusão. O #34 (issue #17) trouxe o Relatório (`/relatorio`), com layout de impressão. O #38 (issue #19) trouxe os comprovantes: anexar (com compressão das fotos) ao criar ou editar, ver e baixar no detalhe e o clipe nas listas (ver [Comprovantes](#comprovantes)). O #42 (issue #21) trouxe a Cantina (`/cantina` e `/cantina/:id`): cantinas, fiados, receber e perdoar, as ajudas "?" e o card de fiados do dashboard pela API, sem nenhum mock no front (ver [Cantina](#cantina-cantina)). O #47 (issue #23) trouxe a tela Minha conta (`/conta`): trocar o nome de exibição, que muda o header na hora, e a senha (ver [Minha conta](#minha-conta-conta)).
 
 ## Stack
 
@@ -33,7 +33,7 @@ src/
     auth/           tudo do login e da sessão
       api/          authApi.js: chamada a POST /auth/login
       components/   LoginForm, ProtectedRoute, PublicOnlyRoute
-      context/      AuthContext e AuthProvider (estado da sessão)
+      context/      AuthContext e AuthProvider (estado da sessão, login, logout e updateUser)
       hooks/        useAuth, useLoginForm
       pages/        LoginPage
       schemas/      loginSchema (Zod)
@@ -86,6 +86,15 @@ src/
       pages/        CanteenPage (abas) e CanteenDetailPage
       components/   CanteensTab, FiadosTab, CanteenTabs, CanteenFiadosList, FiadoFields, NewCanteenModal,
                     AddFiadoModal, DebtorModal, ValuesSplit, CanteenIcon
+    account/        tela Minha conta: nome de exibição e senha
+      api/          accountApi.js: PATCH /users/me e PUT /users/me/password
+      hooks/        useProfileForm e usePasswordForm (estado, validação, envio, foco e guarda contra envio
+                    repetido)
+      schemas/      profileSchema (Zod: nome normalizado com os limites da API)
+      utils/        displayName.js (nome normalizado como na API, comparação e toast), password.js (regras,
+                    erros dos campos e se pode enviar) e accountErrors.js (erros da API → campos); funções puras
+      pages/        AccountPage
+      components/   ProfileCard, PasswordCard e PasswordRules
     dashboard/      tela inicial da área logada
       hooks/        useDashboardData: busca o resumo do mês, o do período do Fechamento, os últimos lançamentos
                     e as pessoas devendo (GET /debtors)
@@ -118,7 +127,7 @@ As rotas ficam em `src/app/router.jsx`:
 | `/cantina` | `ProtectedRoute` | `AppLayout` | `CanteenPage`, aba Cantinas; com `?aba=fiados`, aba Fiados (ver [Cantina](#cantina-cantina)) |
 | `/cantina/:id` | `ProtectedRoute` | `AppLayout` | `CanteenDetailPage` (detalhe de uma cantina) |
 | `/relatorio` | `ProtectedRoute` | `AppLayout` | `ReportPage` (ver [Relatório](#relatório-relatorio)) |
-| `/conta` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Minha conta" |
+| `/conta` | `ProtectedRoute` | `AppLayout` | `AccountPage` (ver [Minha conta](#minha-conta-conta)) |
 | `/configuracoes` | `ProtectedRoute` | `AppLayout` | `ComingSoonPage` "Configurações" |
 | qualquer outra | nenhuma | nenhum | redireciona para `/` |
 
@@ -145,6 +154,7 @@ O `AuthProvider` (`features/auth/context`) mantém a sessão em memória e expõ
 | `isAuthenticated` | `true` quando há sessão |
 | `login(credentials)` | Chama a API, salva a sessão no `localStorage` e no estado |
 | `logout()` | Apaga a sessão do `localStorage` e do estado |
+| `updateUser(user)` | Troca o `user` da sessão no estado e no `localStorage`, mantendo o token. Só age se ainda houver sessão salva e ela for do mesmo usuário (mesmo `id`): uma resposta que chegue depois do logout não recria a sessão. Usado pela tela [Minha conta](#minha-conta-conta) |
 
 Regras atuais:
 
@@ -549,12 +559,49 @@ Fecha o detalhe e abre o modal de lançamento em modo edição: título "Editar 
 - Erros `400` aparecem nos campos, como no "Novo lançamento"; `409`, `404` e falhas de rede aparecem no `Alert` do topo do formulário, e o modal continua aberto.
 - Ao fechar, o foco volta para a linha do lançamento que abriu o detalhe.
 
+### Minha conta (`/conta`)
+
+A `AccountPage` (`features/account`) abre pelo item "Minha conta" do menu do usuário, que fica destacado nessa rota. Breadcrumb "Dashboard › Minha conta" e dois cards, Perfil e Alterar senha: lado a lado a partir de 900px, empilhados abaixo disso. O contrato da API está em [API: usuário logado](api/users.md).
+
+Ao chegar pelo menu do usuário, o foco vai para o `<main>`: o menu navega com `focusMain` no estado da navegação, como o salvar da Nova cantina faz com o detalhe.
+
+**Card Perfil** (`ProfileCard` + `useProfileForm`):
+
+- Avatar grande (`Avatar size="lg"`, 64px) com as iniciais, o nome (`h2`) e "Administrador · <e-mail>" ou "Membro · <e-mail>". Nome e e-mail longos quebram em qualquer ponto (`wrap-anywhere`), sem rolagem horizontal.
+- Campo **Nome de exibição** (`maxLength=40`, `autoComplete="name"`), com a dica "Aparece no topo do app.".
+- **Salvar nome** fica desabilitado enquanto o nome digitado, normalizado, for igual ao da sessão. A normalização é a da API (`UserNameNormalizer`): tabs, quebras de linha e espaços Unicode (inclusive o NBSP) viram um espaço só, e as pontas são aparadas (`normalizeDisplayName`, em `utils/displayName.js`).
+- Ao salvar, o `profileSchema` (Zod) valida o nome normalizado com os limites da API, contando unidades UTF-16 como o `@Size` (um emoji conta 2): menos de 2 dá `O nome precisa ter pelo menos 2 letras.` e mais de 40 dá `O nome pode ter no máximo 40 caracteres.` (só com um nome antigo mais longo, porque o campo corta em 40). O erro aparece no campo, com foco nele, e nada é enviado. O `min`/`max` de string do Zod 4 conta code points, por isso o schema usa `refine` com `length`.
+- Depois, `PATCH /users/me` com o nome normalizado. Com sucesso, `updateUser` recebe o usuário devolvido ([Sessão](#sessão)): o header muda na hora e continua certo depois de recarregar. O campo passa a mostrar o nome devolvido, o botão volta a ficar desabilitado e aparece o toast "Nome atualizado para <nome>.". Se o foco estava no botão, ele vai para o campo.
+- Erros: `400` com `details` em `name` aparece no campo, com foco nele. Rede, `500` e `400` sem campo conhecido aparecem num `Alert` no card, sem apagar o que foi digitado. Digitar limpa o erro e o alerta.
+
+**Card Alterar senha** (`PasswordCard` + `usePasswordForm`):
+
+- Título e o botão de texto **Mostrar**/**Ocultar** (nome acessível "Mostrar senhas"/"Ocultar senhas", com `aria-pressed`), que alterna os três campos juntos entre `password` e `text`.
+- Campos **Senha atual** (`autoComplete="current-password"`), **Nova senha** e **Confirmar nova senha** (os dois com `new-password`). Um campo `username` oculto (`hidden`) com o e-mail ajuda o gerenciador de senhas a saber de qual conta é a senha. Nenhuma senha é aparada.
+- Abaixo da nova senha fica a lista de regras (`PasswordRules`, ligada ao campo por `aria-describedby`), atualizada a cada tecla: `✓` verde quando a regra é cumprida, `•` cinza quando não, com "(cumprida)" ou "(pendente)" só para leitores de tela. As regras são as da API (`utils/password.js`):
+
+| Regra | Cumprida quando |
+|---|---|
+| Pelo menos 8 caracteres | A nova senha tem 8 code points ou mais (um emoji simples conta 1) |
+| Letras e números | Tem pelo menos uma letra Unicode (`\p{L}`: acentuadas contam, emoji não) e um dígito (`\p{Nd}`) |
+| Diferente da senha atual | A nova senha não está vazia e é diferente da atual, caractere por caractere |
+
+- O limite de 72 bytes da API não entra na lista. Se a API recusar, a mensagem dela aparece no campo Nova senha.
+- `As senhas não são iguais.` aparece na confirmação assim que ela, preenchida, fica diferente da nova senha, e é reavaliada quando qualquer das duas muda. Com a confirmação vazia, a mensagem não aparece.
+- **Alterar senha** fica desabilitado até a senha atual estar preenchida (como o `@NotBlank` da API: só espaços não contam), as três regras serem cumpridas e a confirmação ser igual à nova. Como o navegador não faz o envio implícito com o botão de envio desabilitado, o `Enter` num dos campos é tratado pelo formulário (`onKeyDown`). Com algo faltando, nada é enviado e aparecem, conforme o caso, `Informe a senha atual.`, `A nova senha não atende aos requisitos.` e `Confirme a nova senha.`, com foco no primeiro campo com erro. Essas mensagens acompanham a digitação e somem quando o campo fica certo.
+- Depois, `PUT /users/me/password` com `{ currentPassword, newPassword }`. Com sucesso (`204`), os campos são limpos e voltam a ficar ocultos, aparece o toast "Senha alterada com sucesso." e o usuário continua logado (o token atual continua valendo, ver [API: usuário logado](api/users.md#limitações-conhecidas)). Se o foco estava no botão, ele vai para Senha atual.
+- Erros: `400` com `details` em `currentPassword` (`Senha atual incorreta.`, que não desloga) ou em `newPassword` aparece no campo, com foco no primeiro. Rede, `500` e `400` sem campo conhecido aparecem num `Alert` no card, com os campos preservados. Mudar um campo limpa o erro da API daquele campo e o alerta.
+
+**Envios repetidos**: os dois cards usam uma guarda (`useRef`) que vale antes de o botão mudar, então um duplo clique faz uma requisição só. Durante o envio, o botão mostra "Salvando…" ou "Alterando…" sem perder o foco (`keepFocusWhileLoading`), e os campos ficam `readOnly`: continuam focáveis, mas não mudam até a resposta.
+
+As chamadas ficam em `features/account/api/accountApi.js`: `updateProfile({ name })` (`PATCH /users/me`) e `changePassword({ currentPassword, newPassword })` (`PUT /users/me/password`). Os `details` do `400` viram erros de campo em `mapAccountApiError` (`utils/accountErrors.js`, sobre o `mapApiError` dos lançamentos).
+
 ### Limitações conhecidas
 
 Apontadas no code review e no QA do #12 e aceitas para o merge:
 
 - O campo Valor não tem máximo no front. Acima de R$ 9.999.999,99 a API recusa e a mensagem dela aparece no campo (exceto para valores gigantes, ver abaixo); valores altos dentro do limite ainda podem estourar o card do saldo.
-- Ao escolher "Minha conta" ou "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`.
+- Ao escolher "Configurações" no menu do usuário, o menu fecha e a rota muda, mas o foco não vai para a tela nova e fica no `body`. Desde o #47, "Minha conta" leva o foco ao `<main>`: o menu passa `focusMain` no estado da navegação para os dois itens, mas só a `AccountPage` usa.
 
 Do #30, apontadas no code review e no QA e aceitas para o merge:
 
@@ -614,6 +661,15 @@ Do #42 (issue #21, Cantina), registradas no PR:
 - **Nome com caractere nulo (`U+0000`) e nome só com acentos soltos** são limitações conhecidas da API ([API: cantinas](api/canteens.md#limitações-conhecidas)); o front não trata: o primeiro responde `500` e a mensagem aparece no `Alert` da janela, o segundo é aceito.
 - **No detalhe, enquanto a cantina carrega (ou com erro), o botão "Novo" da navegação é "Novo lançamento"**: ele só vira "Adicionar fiado" quando a cantina chegou, porque a janela precisa do nome e da data. O texto visível ("Novo") não muda.
 - Não verificado: leitor de tela real (foram conferidos os nomes, as regiões `aria-live` e o foco pelo DOM no Chrome), Safari e Firefox, celular real (o teste usou o Chrome em 375 px com toque emulado) e o `Pago dd/mm` perto da meia-noite contra a API (a conversão de fuso foi conferida com instantes fixos nas funções puras).
+
+Do #47 (issue #23, Minha conta), registradas no PR:
+
+- **O nome só se atualiza na sessão deste navegador.** O front não busca `GET /users/me`: o usuário do header é o salvo no login e só muda pelo `updateUser`. Um nome trocado em outro aparelho só aparece aqui depois de sair e entrar de novo; em outra aba do mesmo navegador, ao recarregar.
+- **O token continua valendo depois da troca de senha**, nesta e em outras sessões, até expirar (limitação da API, ver [API: usuário logado](api/users.md#limitações-conhecidas)). A senha atual também não tem limite de tentativas (issue #45).
+- **O botão Mostrar/Ocultar muda o texto e também tem `aria-pressed`**, como pede a issue: um leitor de tela anuncia, por exemplo, "Ocultar senhas, botão de alternância, pressionado".
+- **Duplo clique com um alerta na tela:** o alerta sai ao enviar, o botão sobe e o segundo clique pode cair no card. Continua sendo uma requisição só, mas o foco vai para o `<main>` (ancestral focável mais próximo), e não para o campo. Sem alerta, o foco vai para o campo, como descrito acima.
+- `Informe a senha atual.` e `Confirme a nova senha.` só aparecem depois de um `Enter` com o formulário incompleto (a issue só define a mensagem da nova senha). A primeira é a mesma da API.
+- Não verificado: leitor de tela real, Safari e Firefox, celular real (o teste usou o Chrome em 375 px com toque emulado) e gerenciador de senhas de verdade (o campo `username` oculto e os `autoComplete` foram conferidos só no DOM).
 
 ## Dados da área logada
 
@@ -684,13 +740,13 @@ Além dos componentes do login, `components/ui` tem:
 | Componente | Uso |
 |---|---|
 | `Button` | Ganhou `size` (`sm`, `md`, `lg`) e `as` (por exemplo, `as={Link}` para um link com cara de botão). O padrão continua o do login. Variantes: `primary`, `secondary`, `success` (fundo verde, "Confirmar" do Recebi), `danger` (fundo vermelho, "Confirmar exclusão") e `dangerOutline` (fundo branco e texto vermelho, "Excluir"). Com `loading`, o botão fica `disabled`, o que tira o foco dele; com `keepFocusWhileLoading`, ele usa `aria-disabled` no lugar, continua focável e ignora cliques (usado no "Tentar novamente" do dashboard) |
-| `TextField` | Ganhou `size` (`md`, `lg`) e `inputClassName` |
+| `TextField` | Ganhou `size` (`md`, `lg`), `inputClassName` e `describedBy` (ids somados ao `aria-describedby`, como a lista de regras da nova senha) |
 | `Modal` | Diálogo genérico: `role="dialog"`, `aria-modal`, `aria-labelledby` no título. Opcionalmente, `icon` (à esquerda do título), `subtitle` (linha abaixo do título), `titleAction` (elemento ao lado do título, fora do `h2`, como o "?" das ajudas), `size` (`md`, padrão, ou `sm`: janela pequena centralizada também no mobile, usada pelas ajudas) e `closeButton={false}` (sem o "×"). Fecha com `Esc` (escutado no `document` enquanto aberto, só pelo modal do topo e ignorando teclas já tratadas com `preventDefault`), clique no overlay (só se o clique começou nele, para arrastar e selecionar texto não fechar) e botão "×" (`aria-label="Fechar"`). Com `dismissible={false}`, ignora o `Esc` e o clique no overlay e desabilita o "×" (o modal "Novo lançamento" usa isso durante o envio). Ao abrir, foca o elemento com `data-autofocus` (ou o primeiro focável); prende o `Tab`, trava o scroll do body e devolve o foco a quem abriu. Desktop: card de até 440px. Mobile: bottom sheet de até 92vh com rodapé de botões fixo |
 | `SegmentedControl` | Seletor de opções em pílula (`aria-pressed`), com `tone` por opção |
 | `Pill` | Botão em pílula com `aria-pressed`; pressionado, fica preto (`bg-brand`). Usado nos atalhos do seletor de período e nos filtros de tipo do Extrato. No mobile, tem no mínimo 44px de altura |
 | `Breadcrumb` | Trilha de navegação: recebe `items` (`{ label, to }`, os níveis acima, como links dentro de `<nav aria-label="Você está em">`) e, como `children`, o nível atual (o `h1` da tela). No mobile, só o último link aparece |
 | `FileField` | Área tracejada que abre o seletor de arquivo. Recebe `fileName` (o que mostrar), `onSelect(file)`, `onRemove()`, `replaceable` (mostra "Trocar" ao lado de "Remover"), `preparing`/`preparingLabel` (spinner no lugar da área, com `aria-disabled`, sem perder o foco), `disabled` e `error`. Ao escolher ou remover, o foco vai para o controle que aparece no lugar (o de "preparando", depois "Trocar"/"Remover", ou a área de escolha) |
-| `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px) |
+| `Avatar` | Círculo com iniciais (`sm` 24px, `md` 36px, `lg` 64px, usado na tela Minha conta) |
 | `Tag` | Etiqueta em pílula, sem interação, com `tone`: `owed` (âmbar), `success` (verde) e `neutral` (cinza). Usada nas etiquetas da Cantina |
 | `InfoButton` | Botão "?" que abre a janela de ajuda (`title`, `paragraphs`, "Entendi"). Ver [Ajudas "?"](#ajudas-) |
 | `Alert` | Ganhou `action` (opcional): um elemento à direita da mensagem, como o botão "Tentar novamente" do dashboard. Sem `children`, não renderiza nada |
@@ -753,11 +809,12 @@ Em `apps/web`:
 
 ## Não implementado
 
-Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17), do #38 (issue #19) e do #42 (issue #21) e não existem no front hoje:
+Ficaram fora do escopo do #5, do #12, do #30, do #32, do #34 (issue #17), do #38 (issue #19), do #42 (issue #21) e do #47 (issue #23) e não existem no front hoje:
 
 - "Esqueci minha senha".
 - Cadastro pela tela. Os usuários são cadastrados pelo admin em `POST /auth/register` ([API: autenticação](api/auth.md#post-authregister)).
-- Telas de Tabelas, Configurações e Minha conta (hoje são a `ComingSoonPage`). A API de Minha conta já existe ([API: usuário logado](api/users.md)).
+- Telas de Tabelas e Configurações (hoje são a `ComingSoonPage`).
+- Trocar o e-mail ou o papel pela tela (a API também não tem) e buscar o perfil de novo (`GET /users/me`) ao abrir o app.
 - Editar ou excluir uma cantina ou um fiado, desfazer um recebimento ou um perdão e renomear uma pessoa (a API também não tem).
 - Exportar o relatório em CSV ou gerar o PDF no servidor: o PDF sai pela impressão do navegador.
 - Trocar ou remover o comprovante de um lançamento da Cantina pela tela (só anexar, quando não há).

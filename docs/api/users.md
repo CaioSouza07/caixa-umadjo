@@ -1,6 +1,6 @@
 # API: usuário logado
 
-Endpoints do próprio usuário (`/users/me`): ler o perfil, trocar o nome de exibição e trocar a senha. São a base da tela **Minha conta**.
+Endpoints do próprio usuário (`/users/me`): ler o perfil, trocar o nome de exibição e trocar a senha. São a base da tela **Minha conta** ([Front: Minha conta](../frontend.md#minha-conta-conta)).
 
 ## Regras gerais
 

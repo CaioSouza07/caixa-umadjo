@@ -96,7 +96,9 @@ em `docs/adr/`, tudo no mesmo PR.
   (ADR 0009). Período compartilhado (Extrato, Relatório e Fechamento) no `PeriodProvider`; no Extrato e no Relatório, o
   período também fica na URL, que manda (`usePeriodSearchParams`, ADR 0010); tipo e busca só na URL do Extrato. Cantina (`features/cantina`: `/cantina`, `?aba=fiados` e `/cantina/:id`) pela API: as ações passam por
   `useCanteenActions`, que sobe o mesmo `version` (`refresh`), e as janelas Nova cantina/Adicionar fiado ficam no `CanteenDialogsProvider`,
-  também abertas pelo botão "Novo" contextual da navegação (ADR 0013). Dinheiro e ações sem volta: guarda contra envio repetido e
+  também abertas pelo botão "Novo" contextual da navegação (ADR 0013). Minha conta (`features/account`, `/conta`): nome e senha pela
+  API de `/users/me`; o nome salvo vai para a sessão pelo `updateUser(user)` do `AuthProvider`, que mantém o token e não recria sessão
+  depois do logout. Dinheiro e ações sem volta: guarda contra envio repetido e
   confirmação em dois cliques (`useConfirmAction`).
   Valores em centavos inteiros; conversões e cálculos em `utils/` (funções puras). "Hoje"/mês atual sempre por
   `todayISO()`/`currentMonth()` de `lib/date.js` (fuso `America/Sao_Paulo`, igual à API)
