@@ -35,6 +35,8 @@ Endpoints do próprio usuário (`/users/me`): ler o perfil, trocar o nome de exi
 
 Devolve `200` com o usuário do token, lido do banco na hora.
 
+Hoje o front não chama esta rota: o usuário do header é o devolvido pelo login e muda só pela resposta do `PATCH` ([Front: Minha conta](../frontend.md#minha-conta-conta)).
+
 ## `PATCH /users/me`
 
 Troca o nome de exibição.

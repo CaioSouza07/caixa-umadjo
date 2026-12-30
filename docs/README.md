@@ -15,7 +15,7 @@
 | Documento | Conteúdo |
 |---|---|
 | [Arquitetura](architecture.md) | Visão do monorepo, camadas da API (inclusive onde ficam os controllers), fluxo de autenticação e organização do front |
-| [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, área logada (layout, dashboard, modal de lançamento, período compartilhado e seletor, Extrato e seus parâmetros de URL, Relatório e o CSS de impressão, detalhe do lançamento, comprovantes com compressão de imagem, Cantina com fiados e ajudas "?", toast e limitações conhecidas), dados da área logada (lançamentos e Cantina pela API), cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
+| [Front](frontend.md) | Estrutura do `apps/web`, rotas protegidas, sessão, área logada (layout, dashboard, modal de lançamento, período compartilhado e seletor, Extrato e seus parâmetros de URL, Relatório e o CSS de impressão, detalhe do lançamento, comprovantes com compressão de imagem, Cantina com fiados e ajudas "?", Minha conta com nome e senha, toast e limitações conhecidas), dados da área logada (lançamentos e Cantina pela API), cliente HTTP, formulário de login, estilo e `VITE_API_URL` |
 | [API: autenticação](api/auth.md) | `POST /auth/login`, `POST /auth/register` (regra de senha), JWT e roles |
 | [API: usuário logado](api/users.md) | Perfil e troca de senha do próprio usuário (`/users/me`), regras e mensagens, token válido depois da troca e limitações conhecidas |
 | [API: lançamentos](api/transactions.md) | CRUD de `/transactions`, lista com período, tipo e busca, `origin` e `canteenId`, resumo por período (`/transactions/summary`), saldo de abertura (`/settings/cash`) e limitações conhecidas |
