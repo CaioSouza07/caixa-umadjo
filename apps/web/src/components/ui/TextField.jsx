@@ -10,6 +10,7 @@ export default function TextField({
   error,
   hint,
   endAdornment,
+  describedBy,
   ref,
   size = 'md',
   className = '',
@@ -19,6 +20,7 @@ export default function TextField({
   const id = useId()
   const messageId = `${id}-message`
   const hasMessage = Boolean(error || hint)
+  const describedByIds = [hasMessage ? messageId : null, describedBy].filter(Boolean).join(' ')
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
@@ -30,7 +32,7 @@ export default function TextField({
           id={id}
           ref={ref}
           aria-invalid={error ? 'true' : undefined}
-          aria-describedby={hasMessage ? messageId : undefined}
+          aria-describedby={describedByIds || undefined}
           className={`box-border w-full bg-card text-ink ${sizes[size]} ${
             error ? 'border-2 border-danger' : 'border border-field'
           } ${endAdornment ? 'pr-13' : ''} ${inputClassName}`}

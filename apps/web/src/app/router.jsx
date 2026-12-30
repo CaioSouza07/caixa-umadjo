@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
 import ProtectedRoute from '../features/auth/components/ProtectedRoute.jsx'
 import PublicOnlyRoute from '../features/auth/components/PublicOnlyRoute.jsx'
+import AccountPage from '../features/account/pages/AccountPage.jsx'
 import LoginPage from '../features/auth/pages/LoginPage.jsx'
 import CanteenDetailPage from '../features/cantina/pages/CanteenDetailPage.jsx'
 import CanteenPage from '../features/cantina/pages/CanteenPage.jsx'
@@ -13,7 +14,6 @@ import ComingSoonPage from '../pages/ComingSoonPage.jsx'
 
 const COMING_SOON = [
   { path: '/tabelas', title: 'Tabelas' },
-  { path: '/conta', title: 'Minha conta' },
   { path: '/configuracoes', title: 'Configurações' },
 ]
 
@@ -38,6 +38,7 @@ export const router = createBrowserRouter([
           { path: '/relatorio', element: <ReportPage /> },
           { path: '/cantina', element: <CanteenPage /> },
           { path: '/cantina/:id', element: <CanteenDetailPage /> },
+          { path: '/conta', element: <AccountPage /> },
           ...COMING_SOON.map(({ path, title }) => ({
             path,
             element: <ComingSoonPage key={path} title={title} />,

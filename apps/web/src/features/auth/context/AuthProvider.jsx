@@ -29,11 +29,24 @@ export default function AuthProvider({ children }) {
     setSession(null)
   }, [])
 
+  const updateUser = useCallback((user) => {
+    const stored = readSession()
+    if (!stored?.token || stored.user?.id !== user?.id) return
+    saveSession({ ...stored, user })
+    setSession((current) => (current?.user?.id === user.id ? { ...current, user } : current))
+  }, [])
+
   useEffect(() => onUnauthorized(logout), [logout])
 
   const value = useMemo(
-    () => ({ user: session?.user ?? null, isAuthenticated: Boolean(session), login, logout }),
-    [session, login, logout],
+    () => ({
+      user: session?.user ?? null,
+      isAuthenticated: Boolean(session),
+      login,
+      logout,
+      updateUser,
+    }),
+    [session, login, logout, updateUser],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

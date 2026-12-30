@@ -63,7 +63,7 @@ export default function UserMenu() {
 
   const go = (to) => {
     close()
-    navigate(to)
+    navigate(to, { state: { focusMain: true } })
   }
 
   const itemClass = (active) =>
