@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +33,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.umadjo.api.domain.attachment.entity.Attachment;
 import com.umadjo.api.domain.attachment.repository.AttachmentRepository;
+import com.umadjo.api.domain.attachment.repository.AttachmentTotalsFixtures;
 import com.umadjo.api.domain.attachment.service.AttachmentService;
 import com.umadjo.api.domain.settings.service.CashSettingsService;
 import com.umadjo.api.domain.transaction.entity.Transaction;
@@ -40,6 +42,7 @@ import com.umadjo.api.domain.transaction.entity.TransactionType;
 import com.umadjo.api.domain.transaction.mapper.TransactionMapper;
 import com.umadjo.api.domain.transaction.repository.TransactionRepository;
 import com.umadjo.api.infra.storage.AttachmentStorage;
+import com.umadjo.api.infra.storage.StorageProperties;
 import com.umadjo.api.infra.time.TimeConfig;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,7 +64,9 @@ class TransactionReceiptFlowTest {
 
     @BeforeEach
     void setUp() {
-        AttachmentService attachmentService = new AttachmentService(attachmentRepository, storage, CLOCK);
+        AttachmentService attachmentService = new AttachmentService(attachmentRepository, storage,
+                new StorageProperties(null, null, null, null), CLOCK);
+        lenient().when(attachmentRepository.sumStored()).thenReturn(AttachmentTotalsFixtures.stored(0, 0));
         service = new TransactionService(transactionRepository, new TransactionMapper(), cashSettingsService, attachmentService, CLOCK);
         Instant created = Instant.parse("2026-11-01T10:00:00Z");
         transaction = new Transaction(UUID.randomUUID(), LocalDate.of(2026, 11, 1), "Oferta", "oferta", TransactionType.IN,

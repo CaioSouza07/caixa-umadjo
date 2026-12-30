@@ -85,14 +85,26 @@ class StorageConfigTest {
     @Test
     @DisplayName("StorageProperties: padrões de caminho e path-style, e validate não exige nada no local")
     void propertiesDefaults() {
-        var properties = new StorageProperties(null, null, null);
+        var properties = new StorageProperties(null, null, null, null);
 
         assertThat(properties.type()).isEqualTo(StorageType.LOCAL);
         assertThat(properties.local().path()).isEqualTo("./data/uploads");
         assertThat(properties.s3().pathStyle()).isTrue();
+        assertThat(properties.quotaBytes()).isEqualTo(10L * 1024 * 1024 * 1024);
         assertThat(properties.s3().missingVariables()).hasSize(5);
         properties.validate();
         assertThat(new StorageProperties.Local("  ").path()).isEqualTo("./data/uploads");
         assertThat(new StorageProperties.S3(null, null, null, null, null, false).pathStyle()).isFalse();
+    }
+
+    @Test
+    @DisplayName("storage.quota-bytes: lido da configuração; zero ou negativo impede a API de subir")
+    void quota() {
+        runner.withPropertyValues("storage.local.path=" + tempDir.resolve("uploads"), "storage.quota-bytes=943718400")
+                .run(context -> assertThat(context.getBean(StorageProperties.class).quotaBytes()).isEqualTo(943_718_400L));
+        runner.withPropertyValues("storage.local.path=" + tempDir.resolve("uploads"), "storage.quota-bytes=0").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("STORAGE_QUOTA_BYTES inválido");
+        });
     }
 }

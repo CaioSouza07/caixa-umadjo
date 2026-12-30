@@ -24,16 +24,21 @@ import com.umadjo.api.infra.exception.dto.FieldErrorResponse;
 import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
+import com.umadjo.api.infra.exception.exceptions.BackupFailedException;
+import com.umadjo.api.infra.exception.exceptions.BackupNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.BackupNotUsableException;
 import com.umadjo.api.infra.exception.exceptions.CanteenNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.DebtorNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.FiadoAlreadyResolvedException;
 import com.umadjo.api.infra.exception.exceptions.FiadoNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
+import com.umadjo.api.infra.exception.exceptions.InvalidFieldException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPasswordException;
 import com.umadjo.api.infra.exception.exceptions.InvalidPeriodException;
 import com.umadjo.api.infra.exception.exceptions.NoOpenFiadosException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
 import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.StorageQuotaExceededException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotEditableException;
 import com.umadjo.api.infra.exception.exceptions.TransactionNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.UserAlreadyExistsException;
@@ -134,6 +139,32 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleStorage(StorageException ex) {
         log.error("Falha no storage de anexos", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor");
+    }
+
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidField(InvalidFieldException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Dados inválidos", List.of(new FieldErrorResponse(ex.getField(), ex.getMessage())));
+    }
+
+    @ExceptionHandler(StorageQuotaExceededException.class)
+    public ResponseEntity<ErrorResponse> handleStorageQuotaExceeded(StorageQuotaExceededException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(BackupNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleBackupNotFound(BackupNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(BackupNotUsableException.class)
+    public ResponseEntity<ErrorResponse> handleBackupNotUsable(BackupNotUsableException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(BackupFailedException.class)
+    public ResponseEntity<ErrorResponse> handleBackupFailed(BackupFailedException ex) {
+        log.error("Falha ao gerar o backup de anexos: {}", ex.getMessage(), ex.getCause());
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

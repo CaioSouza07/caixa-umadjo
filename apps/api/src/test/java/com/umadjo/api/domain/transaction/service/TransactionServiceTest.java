@@ -251,7 +251,7 @@ class TransactionServiceTest {
         Attachment uploaded = receipt("nota.pdf");
         MockMultipartFile file = pdf();
         when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
-        when(attachmentService.upload(file)).thenReturn(uploaded);
+        when(attachmentService.upload(file, null)).thenReturn(uploaded);
         saveReturnsArgument();
 
         var response = service.attachReceipt(transaction.getId(), file);
@@ -274,13 +274,13 @@ class TransactionServiceTest {
         transaction.setReceipt(previous);
         MockMultipartFile file = pdf();
         when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
-        when(attachmentService.upload(file)).thenReturn(uploaded);
+        when(attachmentService.upload(file, previous)).thenReturn(uploaded);
         saveReturnsArgument();
 
         var response = service.attachReceipt(transaction.getId(), file);
 
         var order = inOrder(attachmentService, repository);
-        order.verify(attachmentService).upload(file);
+        order.verify(attachmentService).upload(file, previous);
         order.verify(repository).save(transaction);
         order.verify(attachmentService).delete(previous);
         assertThat(response.receipt().fileName()).isEqualTo("novo.pdf");
@@ -294,7 +294,7 @@ class TransactionServiceTest {
             Transaction transaction = existing(origin);
             MockMultipartFile file = pdf();
             when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
-            when(attachmentService.upload(file)).thenReturn(receipt("nota.pdf"));
+            when(attachmentService.upload(file, null)).thenReturn(receipt("nota.pdf"));
 
             assertThat(service.attachReceipt(transaction.getId(), file).receipt()).as(origin.name()).isNotNull();
         }
@@ -317,7 +317,7 @@ class TransactionServiceTest {
         Attachment previous = receipt("antigo.pdf");
         transaction.setReceipt(previous);
         when(repository.findById(transaction.getId())).thenReturn(Optional.of(transaction));
-        when(attachmentService.upload(null)).thenThrow(new InvalidAttachmentException("Selecione um arquivo."));
+        when(attachmentService.upload(null, previous)).thenThrow(new InvalidAttachmentException("Selecione um arquivo."));
 
         assertThatThrownBy(() -> service.attachReceipt(transaction.getId(), null)).isInstanceOf(InvalidAttachmentException.class);
 

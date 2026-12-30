@@ -7,9 +7,10 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("storage")
-public record StorageProperties(StorageType type, Local local, S3 s3) {
+public record StorageProperties(StorageType type, Local local, S3 s3, Long quotaBytes) {
 
     public static final String DEFAULT_LOCAL_PATH = "./data/uploads";
+    public static final long DEFAULT_QUOTA_BYTES = 10L * 1024 * 1024 * 1024;
 
     public enum StorageType { LOCAL, S3 }
 
@@ -17,9 +18,13 @@ public record StorageProperties(StorageType type, Local local, S3 s3) {
         type = type == null ? StorageType.LOCAL : type;
         local = local == null ? new Local(null) : local;
         s3 = s3 == null ? new S3(null, null, null, null, null, null) : s3;
+        quotaBytes = quotaBytes == null ? DEFAULT_QUOTA_BYTES : quotaBytes;
     }
 
     public void validate() {
+        if (quotaBytes <= 0) {
+            throw new IllegalStateException("STORAGE_QUOTA_BYTES inválido: informe a cota em bytes, maior que zero (ex.: 943718400 para 900 MB).");
+        }
         if (type != StorageType.S3) {
             return;
         }

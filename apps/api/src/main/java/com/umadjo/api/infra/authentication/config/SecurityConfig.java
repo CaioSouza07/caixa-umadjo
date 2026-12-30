@@ -28,6 +28,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    static final List<String> EXPOSED_HEADERS = List.of("Content-Disposition", "Content-Length", "X-Backup-Id",
+            "X-Backup-Sha256", "X-Backup-Attachment-Count", "X-Backup-Transaction-Count");
+
     @Value("${api.security.cors.origins}")
     private List<String> origins;
 
@@ -44,6 +47,7 @@ public class SecurityConfig {
                     authorize.requestMatchers("/auth/login").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/auth/register").hasRole("ADMIN");
                     authorize.requestMatchers(HttpMethod.PUT, "/settings/cash").hasRole("ADMIN");
+                    authorize.requestMatchers("/admin/**").hasRole("ADMIN");
                     authorize.requestMatchers("/error").permitAll();
                     authorize.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
                     authorize.anyRequest().authenticated();
@@ -71,6 +75,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setExposedHeaders(EXPOSED_HEADERS);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
