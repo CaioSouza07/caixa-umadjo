@@ -61,8 +61,9 @@ Os comprovantes dos lançamentos ([API: comprovantes](api/attachments.md)) passa
 | `STORAGE_S3_ACCESS_KEY` | — | Access key do provedor |
 | `STORAGE_S3_SECRET_KEY` | — | Secret key do provedor |
 | `STORAGE_S3_PATH_STYLE` | `true` | `true` usa `https://endpoint/<bucket>/<chave>`; `false` usa `https://<bucket>.endpoint/<chave>` |
+| `STORAGE_QUOTA_BYTES` | `10737418240` (10 GB) | Cota do total de comprovantes guardados, em bytes ([Cota de armazenamento](#cota-de-armazenamento)). **Fora do `.env.example`** |
 
-No `.env.example` essas variáveis vêm comentadas (com `#`), com valores fictícios de exemplo. Para usar, tire o `#` e preencha.
+No `.env.example` as variáveis `STORAGE_TYPE`, `STORAGE_PATH` e `STORAGE_S3_*` vêm comentadas (com `#`), com valores fictícios de exemplo. Para usar, tire o `#` e preencha.
 
 **Com `STORAGE_TYPE=local`**, os arquivos ficam em `<STORAGE_PATH>/AAAA/MM/<uuid>.<ext>`. A API cria os diretórios que faltam e grava cada arquivo num temporário no mesmo diretório antes de movê-lo para o nome final, para não deixar arquivo pela metade.
 
@@ -90,9 +91,20 @@ Trocar de provedor é trocar essas variáveis e copiar os arquivos mantendo as c
 1. **Storage → New bucket:** criar o bucket `comprovantes` **privado** (sem "Public bucket"). Opcional: limite de tamanho de 5 MB e MIME types `application/pdf`, `image/jpeg` e `image/png` no próprio bucket. É uma segunda barreira; a validação de verdade continua na API.
 2. **Storage → Settings → S3 Connection:** copiar o endpoint e a região e gerar uma **access key / secret key**. Essas chaves têm acesso total ao Storage, ignorando RLS: ficam **só** nas variáveis do Render, nunca no front nem no repositório.
 3. No Render, preencher `STORAGE_TYPE=s3`, `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET=comprovantes`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` e `STORAGE_S3_PATH_STYLE=true`.
-4. Lembrar dos limites do plano gratuito (hoje cerca de 1 GB de arquivos e 5 GB/mês de tráfego; conferir na página de preços do Supabase). A cota da limpeza de anexos da #24 (`STORAGE_QUOTA_BYTES`) deve ficar abaixo disso em produção (ex.: 900 MB).
+4. Lembrar dos limites do plano gratuito (hoje cerca de 1 GB de arquivos e 5 GB/mês de tráfego; conferir na página de preços do Supabase) e configurar `STORAGE_QUOTA_BYTES` abaixo do limite de arquivos, ex.: `STORAGE_QUOTA_BYTES=943718400` (900 MB) ([Cota de armazenamento](#cota-de-armazenamento)). O backup da limpeza de anexos baixa todos os comprovantes do período de uma vez, o que também conta no tráfego do mês.
 
 Não use URL pública do bucket, policies/RLS nem a transformação de imagens do Supabase: o download é sempre pela API (`GET /attachments/{id}/content`).
+
+### Cota de armazenamento
+
+`STORAGE_QUOTA_BYTES` é a cota do total de comprovantes guardados (os arquivados pela limpeza não contam), em bytes. Ela aparece em `GET /admin/attachments/usage` e é conferida em cada envio de comprovante: passar dela responde `409 Armazenamento cheio. Peça a um administrador para limpar anexos antigos.` ([API: comprovantes](api/attachments.md#cota)). O uso é somado no banco, sem consultar o provedor.
+
+- Padrão de 10 GB (`10737418240`) no `application.yaml`. A variável fica **fora** do `.env.example`, para não mudar o `.env` da CI e do smoke.
+- **Em produção no Supabase gratuito (~1 GB), configure abaixo do limite do plano**, ex.: `STORAGE_QUOTA_BYTES=943718400` (900 MB), para sobrar espaço para arquivos órfãos e para a margem de envios simultâneos.
+- Valor zero ou negativo impede a API de subir: `STORAGE_QUOTA_BYTES inválido: informe a cota em bytes, maior que zero (ex.: 943718400 para 900 MB).`. Um valor que não é número também impede a subida, com o erro de conversão do Spring no log.
+- Diminuir a cota abaixo do uso atual não apaga nada: só os envios novos passam a responder `409` até uma limpeza liberar espaço.
+
+**Diretório temporário do backup.** O `POST /admin/attachments/backups` monta o ZIP num arquivo temporário em `java.io.tmpdir` (`/tmp` na imagem Docker), apagado no fim da requisição. Durante a geração, ele ocupa o tamanho do ZIP mais o do maior comprovante: o disco do container precisa caber o backup do período escolhido.
 
 ### Anexos no Docker
 
@@ -148,6 +160,12 @@ Mais sobre o uso no front em [Front](frontend.md#configuração).
 ## CORS
 
 As origens vêm de `SECURITY_CORS_ORIGINS`. Para todas as rotas a API aceita os métodos `GET`, `POST`, `PUT`, `PATCH`, `DELETE` e `OPTIONS` e os cabeçalhos `Authorization` e `Content-Type`.
+
+A API também expõe (`Access-Control-Expose-Headers`) os cabeçalhos `Content-Disposition`, `Content-Length`, `X-Backup-Id`, `X-Backup-Sha256`, `X-Backup-Attachment-Count` e `X-Backup-Transaction-Count`, para o front em outro domínio conseguir lê-los no download do comprovante e do backup ([API: comprovantes](api/attachments.md#post-adminattachmentsbackups)).
+
+## Conexão com o banco por requisição
+
+`spring.jpa.open-in-view` está desligado (`false`). Com ele ligado (padrão do Spring Boot), a conexão com o banco que uma requisição pegou fica presa até a resposta terminar, e um download longo, como o do backup de anexos, seguraria uma conexão do pool o tempo todo. Desligado, a conexão é devolvida no fim de cada método `@Transactional` do service. Consequência: entidades com relação `LAZY` não podem ser lidas fora de uma transação (no controller ou no mapper chamado depois do service); a leitura que precisar delas fica dentro do service, ou a consulta já as traz (`@EntityGraph`, `JOIN FETCH`).
 
 ## Actuator
 

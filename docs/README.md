@@ -20,7 +20,7 @@
 | [API: usuário logado](api/users.md) | Perfil e troca de senha do próprio usuário (`/users/me`), regras e mensagens, token válido depois da troca e limitações conhecidas |
 | [API: lançamentos](api/transactions.md) | CRUD de `/transactions`, lista com período, tipo e busca, `origin` e `canteenId`, resumo por período (`/transactions/summary`), saldo de abertura (`/settings/cash`) e limitações conhecidas |
 | [API: cantinas](api/canteens.md) | Cantinas, fiados e pessoas (`/canteens`, `/debtors`, `/fiados`): valores da cantina, lançamentos gerados, receber e perdoar (um ou todos), sugestões de nome, `canteenId` nos lançamentos, pedidos simultâneos e limitações conhecidas |
-| [API: comprovantes](api/attachments.md) | Envio, troca e remoção do comprovante (`/transactions/{id}/receipt`), download (`/attachments/{id}/content`), tipos e limites aceitos e limitações conhecidas |
+| [API: comprovantes](api/attachments.md) | Envio, troca e remoção do comprovante (`/transactions/{id}/receipt`), download (`/attachments/{id}/content`), tipos e limites aceitos, cota, limpeza de anexos antigos com backup ZIP (`/admin/attachments`, só `ADMIN`) e limitações conhecidas |
 | [API: erros](api/errors.md) | Formato padrão das respostas de erro, tabela de status e mensagens de validação |
 | [Banco de dados](database.md) | Tabelas `users`, `transactions`, `attachments`, `canteens`, `debtors`, `fiados` e `cash_settings`, migrations do Flyway e scripts do banco |
 

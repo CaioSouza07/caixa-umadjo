@@ -43,14 +43,63 @@ Metadados dos comprovantes ([API: comprovantes](api/attachments.md)). O arquivo 
 | Coluna | Tipo | Restrições |
 |---|---|---|
 | `id` | `UUID` | Chave primária, gerada pela aplicação |
-| `storage_key` | `VARCHAR(255)` | Nulo. Chave relativa no storage (`AAAA/MM/<uuid>.<ext>`, ano e mês no fuso de São Paulo). Constraint `attachments_storage_key_key`: `UNIQUE`. Fica nula quando o arquivo é arquivado (#24) |
+| `storage_key` | `VARCHAR(255)` | Nulo. Chave relativa no storage (`AAAA/MM/<uuid>.<ext>`, ano e mês no fuso de São Paulo). Constraint `attachments_storage_key_key`: `UNIQUE`. Fica nula quando o arquivo é arquivado pela limpeza de anexos |
 | `original_name` | `VARCHAR(150)` | `NOT NULL`. Nome enviado, sem caminho, sem caracteres de controle, cortado em 150 caracteres |
 | `content_type` | `VARCHAR(50)` | `NOT NULL`. Tipo detectado pelo conteúdo: `application/pdf`, `image/jpeg` ou `image/png` |
 | `size_bytes` | `BIGINT` | `NOT NULL`. Constraint `attachments_size_bytes_check`: `> 0` |
-| `archived_in` | `VARCHAR(150)` | Nulo. Nome do ZIP de backup quando o arquivo for limpo (#24) |
+| `archived_in` | `VARCHAR(150)` | Nulo. Nome do ZIP de backup quando o arquivo foi arquivado pela limpeza de anexos |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API (precisão de microssegundos) |
 
 Banco e storage não são uma transação só: o arquivo é gravado antes da linha (e apagado se a transação não confirmar), e arquivos removidos ou substituídos só saem do storage depois do commit. Uma falha nessa remoção deixa um arquivo órfão no storage, sem linha no banco, registrada como aviso no log. Entidade: `domain/attachment/entity/Attachment.java`.
+
+### `attachment_backups`
+
+Registro de cada backup ZIP gerado pela limpeza de anexos ([API: comprovantes](api/attachments.md#limpeza-de-anexos-antigos-admin)). O ZIP em si **não** é guardado em lugar nenhum ([ADR 0015](adr/0015-backup-zip-direto-para-o-usuario-com-openpdf.md)): não há `storage_key`.
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação. Vai no cabeçalho `X-Backup-Id` |
+| `first_month` | `DATE` | `NOT NULL`. Dia 1 do mês do comprovante mais antigo do backup |
+| `until_month` | `DATE` | `NOT NULL`. Dia 1 do mês `until` escolhido |
+| `file_name` | `VARCHAR(150)` | `NOT NULL`. Nome do ZIP (`backup-caixa-umadjo-anexos-ate-AAAA-MM.zip`) |
+| `size_bytes` | `BIGINT` | `NOT NULL`. Tamanho do ZIP. Constraint `attachment_backups_size_bytes_check`: `> 0` |
+| `sha256` | `CHAR(64)` | `NOT NULL`. SHA-256 do ZIP, em hexadecimal minúsculo |
+| `attachment_count` | `INTEGER` | `NOT NULL`. Comprovantes no ZIP. Constraint `attachment_backups_attachment_count_check`: `> 0` |
+| `transaction_count` | `INTEGER` | `NOT NULL`. Lançamentos no CSV e no PDF. Constraint `attachment_backups_transaction_count_check`: `>= attachment_count` |
+| `status` | `VARCHAR(10)` | `NOT NULL`. Constraint `attachment_backups_status_check`: `READY` (pode ser usado na limpeza), `USED` (já usado) ou `DISCARDED` (substituído por um backup mais novo) |
+| `created_by_name` | `VARCHAR(150)` | `NOT NULL`. Nome de quem gerou, copiado no momento |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API; a limpeza só aceita o backup por menos de 24 h a partir daqui |
+
+Constraint `attachment_backups_months_check`: os dois meses no dia 1 e `first_month <= until_month`. Índice único parcial `attachment_backups_single_ready_idx` em `(status) WHERE status = 'READY'`: no máximo um backup `READY` por vez. A API registra o backup com um `pg_advisory_xact_lock` e passa o `READY` anterior para `DISCARDED` na mesma transação, então dois backups simultâneos terminam com um só `READY`. Entidade: `domain/attachment/entity/AttachmentBackup.java`.
+
+### `attachment_backup_items`
+
+A lista exata dos comprovantes que entraram em cada backup. É ela que a limpeza usa: só é arquivado o que comprovadamente foi para o ZIP.
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `backup_id` | `UUID` | `NOT NULL`, `REFERENCES attachment_backups (id) ON DELETE CASCADE` |
+| `attachment_id` | `UUID` | `NOT NULL`. Id do anexo, **sem** FK para `attachments` |
+| `sha256` | `CHAR(64)` | `NOT NULL`. SHA-256 do arquivo do comprovante, conferido dentro do ZIP |
+
+Chave primária `(backup_id, attachment_id)`. `attachment_id` não tem FK de propósito: trocar ou remover um comprovante e excluir um lançamento apagam a linha em `attachments`, e uma FK bloquearia essas operações (ou faria o registro do backup falhar se o anexo sumisse durante a geração). Um item sem anexo correspondente é só ignorado pela limpeza. Mapeado como `@ElementCollection` de `AttachmentBackup` (`AttachmentBackupItem`).
+
+### `attachment_cleanups`
+
+Histórico das limpezas (`GET /admin/attachments/cleanups`).
+
+| Coluna | Tipo | Restrições |
+|---|---|---|
+| `id` | `UUID` | Chave primária, gerada pela aplicação |
+| `backup_file_name` | `VARCHAR(150)` | `NOT NULL`. Nome do ZIP usado |
+| `first_month` | `DATE` | `NOT NULL`. `first_month` do backup |
+| `until_month` | `DATE` | `NOT NULL`. `until_month` do backup |
+| `attachment_count` | `INTEGER` | `NOT NULL`. Comprovantes que esta limpeza arquivou de fato. Constraint `attachment_cleanups_attachment_count_check`: `>= 0` |
+| `bytes_freed` | `BIGINT` | `NOT NULL`. Soma do tamanho desses comprovantes. Constraint `attachment_cleanups_bytes_freed_check`: `>= 0` |
+| `performed_by_name` | `VARCHAR(150)` | `NOT NULL`. Nome de quem fez a limpeza, copiado no momento |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`. Preenchido pela API |
+
+Constraint `attachment_cleanups_months_check` igual à do backup. Índice `attachment_cleanups_created_at_idx` em `(created_at DESC)`, a ordem do histórico. Entidade: `domain/attachment/entity/AttachmentCleanup.java`.
 
 ### `canteens`
 
@@ -119,6 +168,7 @@ Ficam em `apps/api/src/main/resources/db/migration` e são aplicadas pelo Flyway
 | V3 | `V3__create-transactions-and-cash-settings.sql` | Cria `transactions` (com checks e o índice da lista) e `cash_settings`, já com a linha `id = 1` |
 | V4 | `V4__create-attachments-and-transaction-receipt.sql` | Cria `attachments` e adiciona `transactions.receipt_id` (FK para `attachments`, `UNIQUE`) |
 | V5 | `V5__create-canteens-debtors-and-fiados.sql` | Aumenta `transactions.description` e `description_search` de 120 para 200 caracteres (sem mexer nos dados) e cria `canteens`, `debtors` e `fiados`, com checks e índices |
+| V6 | `V6__create-attachment-backups-and-cleanups.sql` | Cria `attachment_backups` (com o índice de um só `READY`), `attachment_backup_items` e `attachment_cleanups` |
 
 Regras:
 
@@ -140,6 +190,7 @@ Os scripts de `scripts/` cobrem o ciclo do banco do Docker. Detalhes de cada um 
 | Ver os últimos lançamentos | `./scripts/db-psql.sh -c "select date, type, origin, amount_cents, description from transactions order by date desc, created_at desc limit 10"` |
 | Ver quem está devendo | `./scripts/db-psql.sh -c "select d.name, sum(f.amount_cents) from fiados f join debtors d on d.id = f.debtor_id where f.status = 'OPEN' group by d.name order by 2 desc"` |
 | Ver os últimos comprovantes | `./scripts/db-psql.sh -c "select a.created_at, a.original_name, a.content_type, a.size_bytes, a.storage_key from attachments a order by a.created_at desc limit 10"` |
+| Ver os backups e as limpezas | `./scripts/db-psql.sh -c "select created_at, status, file_name, attachment_count, size_bytes from attachment_backups order by created_at desc limit 10"` e `-c "select * from attachment_cleanups order by created_at desc"` |
 | Criar ou recuperar o admin | `./scripts/db-create-admin.sh <senha>` |
 
 Os dados ficam no volume Docker `postgres-data`, e os arquivos dos comprovantes, no volume `uploads-data` (quando a API roda no Docker). Depois de um `db-purge.sh` não existe nenhum usuário, lançamento, cantina, fiado nem comprovante (o `db-purge.sh` apaga os dois volumes), e o saldo de abertura volta a `0`: suba a API para o Flyway recriar as tabelas e crie o admin de novo. Com a API rodando fora do Docker, os arquivos ficam em `apps/api/data/uploads` (ou num bucket S3), e o `db-purge.sh` não os apaga: sobram arquivos sem linha no banco. Para apagar só os comprovantes, ou limpar também essa pasta, ver [Configuração](configuration.md#anexos-no-docker).

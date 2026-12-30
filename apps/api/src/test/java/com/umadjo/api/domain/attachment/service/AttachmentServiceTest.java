@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -39,13 +40,17 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.umadjo.api.domain.attachment.entity.Attachment;
 import com.umadjo.api.domain.attachment.repository.AttachmentRepository;
+import com.umadjo.api.domain.attachment.repository.AttachmentTotalsFixtures;
+import com.umadjo.api.domain.attachment.repository.StoredAttachmentsTotals;
 import com.umadjo.api.infra.exception.exceptions.AttachmentArchivedException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentNotFoundException;
 import com.umadjo.api.infra.exception.exceptions.AttachmentTooLargeException;
 import com.umadjo.api.infra.exception.exceptions.InvalidAttachmentException;
 import com.umadjo.api.infra.exception.exceptions.StorageException;
 import com.umadjo.api.infra.exception.exceptions.StorageObjectNotFoundException;
+import com.umadjo.api.infra.exception.exceptions.StorageQuotaExceededException;
 import com.umadjo.api.infra.storage.AttachmentStorage;
+import com.umadjo.api.infra.storage.StorageProperties;
 import com.umadjo.api.infra.time.TimeConfig;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +58,7 @@ class AttachmentServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T02:30:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, TimeConfig.ZONE);
+    private static final long QUOTA = 100L * 1024 * 1024;
 
     @Mock
     private AttachmentRepository repository;
@@ -63,7 +69,8 @@ class AttachmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AttachmentService(repository, storage, CLOCK);
+        service = new AttachmentService(repository, storage, new StorageProperties(null, null, null, QUOTA), CLOCK);
+        lenient().when(repository.sumStored()).thenReturn(totals(0, 0));
         TransactionSynchronizationManager.initSynchronization();
     }
 
@@ -98,6 +105,10 @@ class AttachmentServiceTest {
         });
     }
 
+    private static StoredAttachmentsTotals totals(long bytes, long count) {
+        return AttachmentTotalsFixtures.stored(bytes, count);
+    }
+
     private static Attachment stored(String key) {
         return new Attachment(UUID.randomUUID(), key, "nota.pdf", "application/pdf", 1234L, null, NOW);
     }
@@ -115,7 +126,7 @@ class AttachmentServiceTest {
             return null;
         }).when(storage).save(keys.capture(), any(InputStream.class), eq(2000L), eq("application/pdf"));
 
-        Attachment attachment = service.upload(new MockMultipartFile("file", "nota.pdf", "image/png", content));
+        Attachment attachment = service.upload(new MockMultipartFile("file", "nota.pdf", "image/png", content), null);
 
         assertThat(keys.getValue()).matches("2026/11/[0-9a-f-]{36}\\.pdf");
         assertThat(attachment.getId()).isNotNull();
@@ -135,8 +146,8 @@ class AttachmentServiceTest {
     void uploadImages() {
         saveReturnsArgument();
 
-        Attachment jpeg = service.upload(file("foto.jpeg", AttachmentFileTypeTest.JPEG));
-        Attachment png = service.upload(file("print", AttachmentFileTypeTest.PNG));
+        Attachment jpeg = service.upload(file("foto.jpeg", AttachmentFileTypeTest.JPEG), null);
+        Attachment png = service.upload(file("print", AttachmentFileTypeTest.PNG), null);
 
         assertThat(jpeg.getStorageKey()).endsWith(".jpg");
         assertThat(jpeg.getContentType()).isEqualTo("image/jpeg");
@@ -148,10 +159,10 @@ class AttachmentServiceTest {
     @Test
     @DisplayName("upload sem arquivo ou vazio: 'Selecione um arquivo.' sem tocar no storage nem no banco")
     void uploadMissing() {
-        assertThatThrownBy(() -> service.upload(null))
+        assertThatThrownBy(() -> service.upload(null, null))
                 .isInstanceOf(InvalidAttachmentException.class)
                 .hasMessage("Selecione um arquivo.");
-        assertThatThrownBy(() -> service.upload(file("vazio.pdf", new byte[0])))
+        assertThatThrownBy(() -> service.upload(file("vazio.pdf", new byte[0]), null))
                 .isInstanceOf(InvalidAttachmentException.class)
                 .hasMessage("Selecione um arquivo.");
         verifyNoInteractions(storage, repository);
@@ -160,10 +171,10 @@ class AttachmentServiceTest {
     @Test
     @DisplayName("upload de .exe renomeado para .pdf ou texto renomeado para .png: recusado pelo conteúdo")
     void uploadWrongType() {
-        assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", "nota.pdf", "application/pdf", AttachmentFileTypeTest.EXE)))
+        assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", "nota.pdf", "application/pdf", AttachmentFileTypeTest.EXE), null))
                 .isInstanceOf(InvalidAttachmentException.class)
                 .hasMessage("Envie um arquivo PDF, JPG ou PNG.");
-        assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", "foto.png", "image/png", "só texto".getBytes())))
+        assertThatThrownBy(() -> service.upload(new MockMultipartFile("file", "foto.png", "image/png", "só texto".getBytes()), null))
                 .isInstanceOf(InvalidAttachmentException.class)
                 .hasMessage("Envie um arquivo PDF, JPG ou PNG.");
         verifyNoInteractions(storage, repository);
@@ -172,13 +183,13 @@ class AttachmentServiceTest {
     @Test
     @DisplayName("upload maior que 5 MB: 413 mesmo se o limite do multipart for aumentado; exatamente 5 MB passa")
     void uploadTooLarge() {
-        assertThatThrownBy(() -> service.upload(file("grande.pdf", pdf((int) AttachmentService.MAX_SIZE_BYTES + 1))))
+        assertThatThrownBy(() -> service.upload(file("grande.pdf", pdf((int) AttachmentService.MAX_SIZE_BYTES + 1)), null))
                 .isInstanceOf(AttachmentTooLargeException.class)
                 .hasMessage("Arquivo muito grande: o máximo é 5 MB.");
         verifyNoInteractions(storage, repository);
 
         saveReturnsArgument();
-        assertThat(service.upload(file("limite.pdf", pdf((int) AttachmentService.MAX_SIZE_BYTES))).getSizeBytes())
+        assertThat(service.upload(file("limite.pdf", pdf((int) AttachmentService.MAX_SIZE_BYTES)), null).getSizeBytes())
                 .isEqualTo(AttachmentService.MAX_SIZE_BYTES);
     }
 
@@ -188,7 +199,7 @@ class AttachmentServiceTest {
         when(repository.save(any(Attachment.class))).thenThrow(new DataIntegrityViolationException("falhou"));
         var keys = ArgumentCaptor.forClass(String.class);
 
-        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)))).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)), null)).isInstanceOf(DataIntegrityViolationException.class);
         verify(storage).save(keys.capture(), any(InputStream.class), anyLong(), anyString());
         verify(storage, never()).delete(anyString());
 
@@ -203,7 +214,7 @@ class AttachmentServiceTest {
         saveReturnsArgument();
         doThrow(new StorageException("bucket fora do ar")).when(storage).delete(anyString());
 
-        service.upload(file("nota.pdf", pdf(100)));
+        service.upload(file("nota.pdf", pdf(100)), null);
 
         assertThatCode(() -> complete(TransactionSynchronization.STATUS_UNKNOWN)).doesNotThrowAnyException();
         verify(storage).delete(anyString());
@@ -214,10 +225,55 @@ class AttachmentServiceTest {
     void uploadStorageFailure() {
         doThrow(new StorageException("rede")).when(storage).save(anyString(), any(InputStream.class), anyLong(), anyString());
 
-        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)))).isInstanceOf(StorageException.class);
+        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)), null)).isInstanceOf(StorageException.class);
 
         verify(repository, never()).save(any());
         assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("cota: upload que passaria da cota responde 'Armazenamento cheio' sem gravar no storage nem no banco")
+    void uploadOverQuota() {
+        when(repository.sumStored()).thenReturn(totals(QUOTA - 99, 3));
+
+        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)), null))
+                .isInstanceOf(StorageQuotaExceededException.class)
+                .hasMessage("Armazenamento cheio. Peça a um administrador para limpar anexos antigos.");
+        verifyNoInteractions(storage);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cota: ficar exatamente na cota é permitido")
+    void uploadExactlyAtQuota() {
+        saveReturnsArgument();
+        when(repository.sumStored()).thenReturn(totals(QUOTA - 100, 3));
+
+        assertThat(service.upload(file("nota.pdf", pdf(100)), null).getSizeBytes()).isEqualTo(100L);
+        verify(storage).save(anyString(), any(InputStream.class), eq(100L), eq("application/pdf"));
+    }
+
+    @Test
+    @DisplayName("cota na troca: conta o uso final (sai o antigo, entra o novo)")
+    void uploadReplacingConsidersFinalUsage() {
+        saveReturnsArgument();
+        Attachment previous = new Attachment(UUID.randomUUID(), "2026/11/antigo.pdf", "antigo.pdf", "application/pdf", 300L, null, NOW);
+        when(repository.sumStored()).thenReturn(totals(QUOTA, 3));
+
+        assertThat(service.upload(file("nota.pdf", pdf(300)), previous).getSizeBytes()).isEqualTo(300L);
+        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(301)), previous))
+                .isInstanceOf(StorageQuotaExceededException.class);
+    }
+
+    @Test
+    @DisplayName("cota na troca de um comprovante já arquivado: o antigo não libera nada")
+    void uploadReplacingArchivedFreesNothing() {
+        Attachment archived = new Attachment(UUID.randomUUID(), null, "antigo.pdf", "application/pdf", 300L, "backup.zip", NOW);
+        when(repository.sumStored()).thenReturn(totals(QUOTA, 3));
+
+        assertThatThrownBy(() -> service.upload(file("nota.pdf", pdf(100)), archived))
+                .isInstanceOf(StorageQuotaExceededException.class);
+        verifyNoInteractions(storage);
     }
 
     @Test

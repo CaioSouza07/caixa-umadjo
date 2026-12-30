@@ -112,7 +112,7 @@ public class TransactionService {
     public TransactionResponse attachReceipt(UUID id, MultipartFile file) {
         Transaction transaction = load(id);
         Attachment previous = transaction.getReceipt();
-        transaction.setReceipt(attachmentService.upload(file));
+        transaction.setReceipt(attachmentService.upload(file, previous));
         Transaction saved = repository.save(transaction);
         if (previous != null) {
             attachmentService.delete(previous);

@@ -22,6 +22,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     @EntityGraph(attributePaths = "receipt")
     Page<Transaction> findAll(Specification<Transaction> spec, Pageable pageable);
 
+    @EntityGraph(attributePaths = "receipt")
+    @Query("SELECT t FROM Transaction t WHERE t.date BETWEEN :start AND :end ORDER BY t.date, t.createdAt, t.id")
+    List<Transaction> findAllWithReceiptBetween(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    long countByDateBetween(LocalDate start, LocalDate end);
+
     @Query(value = """
             SELECT CAST(COALESCE(SUM(CASE WHEN t.type = 'OUT' THEN -t.amount_cents ELSE t.amount_cents END), 0) AS BIGINT)
             FROM transactions t
